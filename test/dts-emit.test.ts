@@ -30,14 +30,26 @@ describe('emitVueDeclarations (caching)', () => {
 
   function fakeRunner(map: Record<string, string> = {}, diagnostics: DeclarationDiagnostic[] = []): VueTscRunner {
     return (files, _options, sources, cached) => ({
-      files: new Map(files.map(f => [f.id, {
-        dts: map[f.id] ?? `declare const _${f.id.length}: ${JSON.stringify(f.source)}\n`,
-        diagnostics: diagnostics.filter(diagnostic => diagnostic.file === f.id),
-        dependencies: {},
-        cached: false,
-      }])),
+      files: new Map(files.map(f => [
+        f.id,
+        {
+          dts: map[f.id] ?? `declare const _${f.id.length}: ${JSON.stringify(f.source)}\n`,
+          diagnostics: diagnostics.filter(diagnostic => diagnostic.file === f.id),
+          dependencies: {},
+          cached: false,
+        },
+      ])),
       programDiagnostics: diagnostics.filter(diagnostic => diagnostic.kind === 'options'),
-      inputs: cached && [{ ids: files.map(f => f.id), files: Object.fromEntries(sources.map(source => [source.id, hashText(source.source)])), absent: [] }],
+      inputs: cached && [
+        {
+          ids: files.map(f => f.id),
+          files: Object.fromEntries(sources.map(source => [
+            source.id,
+            hashText(source.source),
+          ])),
+          absent: [],
+        },
+      ],
     })
   }
 
@@ -55,7 +67,9 @@ describe('emitVueDeclarations (caching)', () => {
     const cacheDir = join(dir, 'auto-version')
     const cache = createFileSystemDtsCache({ dir: cacheDir })
     const runner = vi.fn(fakeRunner({ '/auto.vue': 'declare const A: 1\n' }))
-    const files = [{ id: '/auto.vue', source: 'auto' }]
+    const files = [
+      { id: '/auto.vue', source: 'auto' },
+    ]
 
     const first = await emitWith(files, { cwd: dir, cache, runner })
     expect(runner).toHaveBeenCalledTimes(1)
@@ -69,14 +83,18 @@ describe('emitVueDeclarations (caching)', () => {
   it('skips caching entirely when `cache: false`', async () => {
     const runner = vi.fn(fakeRunner({ '/a.vue': 'declare const A: 1\n' }))
     const result = await emitWith(
-      [{ id: '/a.vue', source: '<template/>' }],
+      [
+        { id: '/a.vue', source: '<template/>' },
+      ],
       { cwd: dir, cache: false, runner },
     )
     expect(runner).toHaveBeenCalledTimes(1)
     expect(dtsOf(result, '/a.vue')).toBe('declare const A: 1\n')
 
     const second = await emitWith(
-      [{ id: '/a.vue', source: '<template/>' }],
+      [
+        { id: '/a.vue', source: '<template/>' },
+      ],
       { cwd: dir, cache: false, runner },
     )
     expect(runner).toHaveBeenCalledTimes(2)
@@ -87,7 +105,9 @@ describe('emitVueDeclarations (caching)', () => {
     const cwd = join(dir, 'default-cache-root')
     await mkdir(cwd, { recursive: true })
     const runner = vi.fn(fakeRunner({ '/d.vue': 'declare const D: 1\n' }))
-    const files = [{ id: '/d.vue', source: 'default-cache' }]
+    const files = [
+      { id: '/d.vue', source: 'default-cache' },
+    ]
 
     const first = await emitWith(files, { cwd, runner })
     expect(runner).toHaveBeenCalledTimes(1)
@@ -102,8 +122,15 @@ describe('emitVueDeclarations (caching)', () => {
     const cacheDir = join(dir, 'miss-then-hit')
     const cache: DtsCache = createFileSystemDtsCache({ dir: cacheDir })
     const runner = vi.fn(fakeRunner({ '/m.vue': 'declare const M: 1\n' }))
-    const files = [{ id: '/m.vue', source: '<template>m</template>' }]
-    const opts = { cwd: dir, cache, cacheVersion: 'v1', runner }
+    const files = [
+      { id: '/m.vue', source: '<template>m</template>' },
+    ]
+    const opts = {
+      cwd: dir,
+      cache,
+      cacheVersion: 'v1',
+      runner,
+    }
 
     const first = await emitWith(files, opts)
     expect(runner).toHaveBeenCalledTimes(1)
@@ -118,12 +145,24 @@ describe('emitVueDeclarations (caching)', () => {
     const cacheDir = join(dir, 'version-bump')
     const cache = createFileSystemDtsCache({ dir: cacheDir })
     const runner = vi.fn(fakeRunner({ '/v.vue': 'declare const V: 1\n' }))
-    const files = [{ id: '/v.vue', source: '<template>v</template>' }]
+    const files = [
+      { id: '/v.vue', source: '<template>v</template>' },
+    ]
 
-    await emitWith(files, { cwd: dir, cache, cacheVersion: 'v1', runner })
+    await emitWith(files, {
+      cwd: dir,
+      cache,
+      cacheVersion: 'v1',
+      runner,
+    })
     expect(runner).toHaveBeenCalledTimes(1)
 
-    await emitWith(files, { cwd: dir, cache, cacheVersion: 'v2', runner })
+    await emitWith(files, {
+      cwd: dir,
+      cache,
+      cacheVersion: 'v2',
+      runner,
+    })
     expect(runner).toHaveBeenCalledTimes(2)
   })
 
@@ -139,18 +178,24 @@ describe('emitVueDeclarations (caching)', () => {
 
     await emitWith([a, b], { cwd: dir, cache, runner })
     expect(store.size).toBe(3)
-    store.delete([...store.keys()][1]!)
+    store.delete([
+      ...store.keys(),
+    ][1]!)
 
     runner.mockClear()
     const both = await emitWith([a, b], { cwd: dir, cache, runner })
     expect(runner).toHaveBeenCalledTimes(1)
     expect(runner.mock.calls[0]?.[0]).toEqual([a, b])
-    expect([...runner.mock.calls[0]![3]!.keys()]).toEqual([a.id])
+    expect([
+      ...runner.mock.calls[0]![3]!.keys(),
+    ]).toEqual([a.id])
     expect(both.files.size).toBe(2)
   })
 
   it('re-emits every source when any source changes', async () => {
-    const cache = createFileSystemDtsCache({ dir: join(dir, 'all-sources') })
+    const cache = createFileSystemDtsCache({
+      dir: join(dir, 'all-sources'),
+    })
     const runner = vi.fn(fakeRunner())
     const sfc = { id: '/src/Foo.vue', source: 'foo' }
     const script = { id: '/src/use-foo.ts', source: 'use foo' }
@@ -164,19 +209,44 @@ describe('emitVueDeclarations (caching)', () => {
     await emitWith([sfc, script, types], { cwd: dir, cache, runner })
     expect(runner).not.toHaveBeenCalled()
 
-    await emitWith([sfc, script, { ...types, source: 'declare type A = 2' }], { cwd: dir, cache, runner })
+    await emitWith([
+      sfc,
+      script,
+      { ...types, source: 'declare type A = 2' },
+    ], { cwd: dir, cache, runner })
     expect(runner).toHaveBeenCalledTimes(1)
     expect(runner.mock.calls[0]?.[0]).toHaveLength(2)
   })
 
   it('caches declarations with the type errors of their sources', async () => {
-    const cache = createFileSystemDtsCache({ dir: join(dir, 'type-errors') })
+    const cache = createFileSystemDtsCache({
+      dir: join(dir, 'type-errors'),
+    })
     const diagnostics: DeclarationDiagnostic[] = [
-      { code: 2322, category: 'error', kind: 'semantic', file: '/broken.vue', line: 1, column: 1, message: 'broken' },
-      { code: 6133, category: 'warning', kind: 'semantic', file: '/clean.vue', line: 2, column: 3, message: 'unused' },
+      {
+        code: 2322,
+        category: 'error',
+        kind: 'semantic',
+        file: '/broken.vue',
+        line: 1,
+        column: 1,
+        message: 'broken',
+      },
+      {
+        code: 6133,
+        category: 'warning',
+        kind: 'semantic',
+        file: '/clean.vue',
+        line: 2,
+        column: 3,
+        message: 'unused',
+      },
     ]
     const runner = vi.fn(fakeRunner({}, diagnostics))
-    const files = [{ id: '/broken.vue', source: 'broken' }, { id: '/clean.vue', source: 'clean' }]
+    const files = [
+      { id: '/broken.vue', source: 'broken' },
+      { id: '/clean.vue', source: 'clean' },
+    ]
 
     const first = await emitWith(files, { cwd: dir, cache, runner })
     expect(first.diagnostics).toEqual(diagnostics)
@@ -189,13 +259,48 @@ describe('emitVueDeclarations (caching)', () => {
   })
 
   it.each<[string, DeclarationDiagnostic]>([
-    ['declaration emit', { code: 2742, category: 'error', kind: 'declaration', file: '/broken.vue', line: 1, column: 1, message: 'cannot be named' }],
-    ['syntax', { code: 1005, category: 'error', kind: 'syntactic', file: '/broken.vue', line: 1, column: 1, message: `',' expected.` }],
-    ['program option', { code: 5023, category: 'error', kind: 'options', message: 'unknown option' }],
+    [
+      'declaration emit',
+      {
+        code: 2742,
+        category: 'error',
+        kind: 'declaration',
+        file: '/broken.vue',
+        line: 1,
+        column: 1,
+        message: 'cannot be named',
+      },
+    ],
+    [
+      'syntax',
+      {
+        code: 1005,
+        category: 'error',
+        kind: 'syntactic',
+        file: '/broken.vue',
+        line: 1,
+        column: 1,
+        message: `',' expected.`,
+      },
+    ],
+    [
+      'program option',
+      {
+        code: 5023,
+        category: 'error',
+        kind: 'options',
+        message: 'unknown option',
+      },
+    ],
   ])('does not cache declarations from a run with %s errors', async (name, diagnostic) => {
-    const cache = createFileSystemDtsCache({ dir: join(dir, `errors-${name}`) })
+    const cache = createFileSystemDtsCache({
+      dir: join(dir, `errors-${name}`),
+    })
     const runner = vi.fn(fakeRunner({}, [diagnostic]))
-    const files = [{ id: '/broken.vue', source: 'broken' }, { id: '/clean.vue', source: 'clean' }]
+    const files = [
+      { id: '/broken.vue', source: 'broken' },
+      { id: '/clean.vue', source: 'clean' },
+    ]
 
     const first = await emitWith(files, { cwd: dir, cache, runner })
     expect(first.diagnostics).toEqual([diagnostic])
@@ -214,7 +319,9 @@ describe('emitVueDeclarations (caching)', () => {
       setItem: async (key, value) => void store.set(key, value),
     }
     const runner = vi.fn(fakeRunner({ '/a.vue': 'declare const A: 1\n' }))
-    const files = [{ id: '/a.vue', source: 'a' }]
+    const files = [
+      { id: '/a.vue', source: 'a' },
+    ]
     await emitWith(files, { cwd: dir, cache, runner })
     for (const key of store.keys()) {
       store.set(key, 'declare const A: 1\n')
@@ -227,9 +334,16 @@ describe('emitVueDeclarations (caching)', () => {
 
   it('also returns `.vue.d.ts` declarations with `emitLegacyDeclarationAlias`', async () => {
     const runner = fakeRunner({ '/src/Foo.vue': 'declare const F: 1\n' })
-    const files = [{ id: '/src/Foo.vue', source: 'foo' }]
+    const files = [
+      { id: '/src/Foo.vue', source: 'foo' },
+    ]
 
-    const result = await emitWith(files, { cwd: dir, cache: false, runner, emitLegacyDeclarationAlias: true })
+    const result = await emitWith(files, {
+      cwd: dir,
+      cache: false,
+      runner,
+      emitLegacyDeclarationAlias: true,
+    })
     expect([...result.files]).toEqual([
       ['/src/Foo.d.vue.ts', 'declare const F: 1\n'],
       ['/src/Foo.vue.d.ts', 'declare const F: 1\n'],
@@ -242,14 +356,18 @@ describe('emitVueDeclarations (caching)', () => {
     const store = new Map<string, string>()
     const cache: DtsCache = {
       async getItem(key) {
-        return store.has(key) ? store.get(key)! : null
+        return store.has(key)
+          ? store.get(key)!
+          : null
       },
       async setItem(key, value) {
         store.set(key, value)
       },
     }
     const runner = vi.fn(fakeRunner({ '/u.vue': 'declare const U: 1\n' }))
-    const files = [{ id: '/u.vue', source: 'u' }]
+    const files = [
+      { id: '/u.vue', source: 'u' },
+    ]
 
     const first = await emitWith(files, { cwd: dir, cache, runner })
     expect(runner).toHaveBeenCalledTimes(1)
@@ -277,9 +395,15 @@ describe('emitVueDeclarations (vue-tsc end-to-end)', () => {
     const id = join(dir, 'Hello.vue')
     const source = `<script setup lang="ts">defineProps<{ msg: string }>()\n</script><template><div>{{ msg }}</div></template>`
     await writeFile(id, source)
-    const result = await emitVueDeclarations([{ id, source }], { cwd: dir, cache: false })
+    const result = await emitVueDeclarations([
+      { id, source },
+    ], { cwd: dir, cache: false })
     expect(result.diagnostics).toEqual([])
-    expect([...result.files.keys()]).toEqual([join(dir, 'Hello.d.vue.ts')])
+    expect([
+      ...result.files.keys(),
+    ]).toEqual([
+      join(dir, 'Hello.d.vue.ts'),
+    ])
     const dts = dtsOf(result, id)
     expect(dts).toContain('msg')
     expect(dts).toContain('DefineComponent')
@@ -296,11 +420,15 @@ describe('emitVueDeclarations (vue-tsc end-to-end)', () => {
     const createProgram = vi.fn(realTs.createProgram)
     const typescript = new Proxy(realTs, {
       get(target, property) {
-        return property === 'createProgram' ? createProgram : Reflect.get(target, property, target)
+        return property === 'createProgram'
+          ? createProgram
+          : Reflect.get(target, property, target)
       },
     })
 
-    const result = await emitVueDeclarations([{ id, source }], { cwd: root, cache: false, typescript })
+    const result = await emitVueDeclarations([
+      { id, source },
+    ], { cwd: root, cache: false, typescript })
     expect(result.diagnostics).toEqual([])
     expect(dtsOf(result, id)).toContain('msg')
     expect(createProgram).toHaveBeenCalled()
@@ -310,7 +438,9 @@ describe('emitVueDeclarations (vue-tsc end-to-end)', () => {
     const id = join(dir, 'Styled.vue')
     const source = `<script setup lang="ts">import './styled.css'\ndefineProps<{ msg: string }>()\n</script><template><div>{{ msg }}</div></template>`
     await writeFile(id, source)
-    const result = await emitVueDeclarations([{ id, source }], { cwd: dir, cache: false })
+    const result = await emitVueDeclarations([
+      { id, source },
+    ], { cwd: dir, cache: false })
     expect(dtsOf(result, id)).toContain('msg')
   })
 
@@ -322,7 +452,9 @@ describe('emitVueDeclarations (vue-tsc end-to-end)', () => {
 
     await writeFile(join(root, 'tsconfig.json'), JSON.stringify({
       compilerOptions: {
-        paths: { '#button': ['./button-types.ts'] },
+        paths: {
+          '#button': ['./button-types.ts'],
+        },
       },
     }))
 
@@ -336,7 +468,9 @@ describe('emitVueDeclarations (vue-tsc end-to-end)', () => {
     ].join('\n')
     await writeFile(id, source)
 
-    const result = await emitVueDeclarations([{ id, source }], {
+    const result = await emitVueDeclarations([
+      { id, source },
+    ], {
       cwd: root,
       tsconfig: 'tsconfig.json',
       cache: false,
@@ -354,15 +488,24 @@ describe('emitVueDeclarations (vue-tsc end-to-end)', () => {
       getItem: async key => store.get(key),
       setItem: async (key, value) => void store.set(key, value),
     }
-    const child = { id: join(root, 'Child.vue'), source: `<script lang="ts">\nexport interface ChildProps { label: string }\n</script>\n<template><div /></template>\n` }
+    const child = {
+      id: join(root, 'Child.vue'),
+      source: `<script lang="ts">\nexport interface ChildProps { label: string }\n</script>\n<template><div /></template>\n`,
+    }
     const parent = (prop: string) => ({
       id: join(root, 'Parent.vue'),
       source: `<script setup lang="ts">\nimport type { ChildProps } from './Child.vue'\ndefineProps<{ ${prop}: ChildProps }>()\n</script>\n<template><div /></template>\n`,
     })
 
-    const first = await emitVueDeclarations([child, parent('first')], { cwd: root, cache })
+    const first = await emitVueDeclarations([
+      child,
+      parent('first'),
+    ], { cwd: root, cache })
     expect(first.diagnostics).toEqual([])
-    const second = await emitVueDeclarations([child, parent('second')], { cwd: root, cache })
+    const second = await emitVueDeclarations([
+      child,
+      parent('second'),
+    ], { cwd: root, cache })
     expect(second.diagnostics).toEqual([])
     expect(dtsOf(second, parent('second').id)).toContain('second: ChildProps')
   })
@@ -376,9 +519,18 @@ describe('emitVueDeclarations (vue-tsc end-to-end)', () => {
       setItem: vi.fn(async (key: string, value: string) => void store.set(key, value)),
     }
     const files = [
-      { id: join(root, 'Broken.vue'), source: `<script setup lang="ts">\nconst n: number = 'one'\ndefineProps<{ n: number }>()\n</script>\n<template><div>{{ n }}</div></template>\n` },
-      { id: join(root, 'broken.ts'), source: `export const s: string = 1\n` },
-      { id: join(root, 'clean.ts'), source: `export const t = 'clean' as const\n` },
+      {
+        id: join(root, 'Broken.vue'),
+        source: `<script setup lang="ts">\nconst n: number = 'one'\ndefineProps<{ n: number }>()\n</script>\n<template><div>{{ n }}</div></template>\n`,
+      },
+      {
+        id: join(root, 'broken.ts'),
+        source: `export const s: string = 1\n`,
+      },
+      {
+        id: join(root, 'clean.ts'),
+        source: `export const t = 'clean' as const\n`,
+      },
     ]
     for (const { id, source } of files) {
       await writeFile(id, source)
@@ -404,7 +556,9 @@ describe('emitVueDeclarations (vue-tsc end-to-end)', () => {
     const source = `<script setup lang="ts">import type { Props } from './types'\ndefineProps<Props>()\n</script><template><div>{{ msg }}</div></template>`
     await writeFile(id, source)
 
-    const result = await emitVueDeclarations([{ id, source }], { cwd: root, cache: false })
+    const result = await emitVueDeclarations([
+      { id, source },
+    ], { cwd: root, cache: false })
     expect(result.diagnostics).toEqual([])
     expect(dtsOf(result, id)).toContain('Props')
   })
@@ -423,16 +577,20 @@ describe('emitVueDeclarations (vue-tsc end-to-end)', () => {
     ].join('\n')
     await writeFile(id, source)
 
-    const result = await emitVueDeclarations([{ id, source }], { cwd: root, cache: false })
-    expect(result.diagnostics).toEqual([{
-      code: 2307,
-      category: 'error',
-      kind: 'semantic',
-      file: id,
-      line: 2,
-      column: 35,
-      message: `Cannot find module '#missing' or its corresponding type declarations.`,
-    }])
+    const result = await emitVueDeclarations([
+      { id, source },
+    ], { cwd: root, cache: false })
+    expect(result.diagnostics).toEqual([
+      {
+        code: 2307,
+        category: 'error',
+        kind: 'semantic',
+        file: id,
+        line: 2,
+        column: 35,
+        message: `Cannot find module '#missing' or its corresponding type declarations.`,
+      },
+    ])
     expect(isDeclarationEmitDiagnostic(result.diagnostics[0]!)).toBe(false)
     expect(dtsOf(result, id)).toContain('DefineComponent')
   })
@@ -445,7 +603,9 @@ describe('emitVueDeclarations (vue-tsc end-to-end)', () => {
     const source = `<script setup lang="ts">\nconst n = (1\n</script>\n<template><div /></template>\n`
     await writeFile(id, source)
 
-    const result = await emitVueDeclarations([{ id, source }], { cwd: root, cache: false })
+    const result = await emitVueDeclarations([
+      { id, source },
+    ], { cwd: root, cache: false })
     const [diagnostic] = result.diagnostics
     expect(diagnostic).toMatchObject({ code: 1005, kind: 'syntactic', file: id })
     expect(isDeclarationEmitDiagnostic(diagnostic!)).toBe(true)
@@ -467,8 +627,17 @@ describe('emitVueDeclarations (vue-tsc end-to-end)', () => {
     const source = `<script setup lang="ts">\nimport { make } from 'dep'\ndefineExpose({ inner: make() })\n</script>\n<template><div /></template>\n`
     await writeFile(id, source)
 
-    const result = await emitVueDeclarations([{ id, source }], { cwd: root, cache: false })
-    expect(result.diagnostics).toEqual([expect.objectContaining({ code: 2883, category: 'error', kind: 'declaration', file: id })])
+    const result = await emitVueDeclarations([
+      { id, source },
+    ], { cwd: root, cache: false })
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 2883,
+        category: 'error',
+        kind: 'declaration',
+        file: id,
+      }),
+    ])
     expect(isDeclarationEmitDiagnostic(result.diagnostics[0]!)).toBe(true)
     expect(result.files.size).toBe(0)
   })
@@ -508,7 +677,10 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
     for (const [path, source] of Object.entries(files)) {
       await mkdir(dirname(join(root, path)), { recursive: true })
       await writeFile(join(root, path), source)
-      sources.push({ id: join(root, path), source })
+      sources.push({
+        id: join(root, path),
+        source,
+      })
     }
     return { root, sources }
   }
@@ -523,7 +695,9 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
 
     const result = await emitVueDeclarations(sources, { cwd: root, cache: false })
     expect(result.diagnostics).toEqual([])
-    expect([...result.files.keys()].sort()).toEqual([
+    expect([
+      ...result.files.keys(),
+    ].sort()).toEqual([
       join(root, 'src/components/AvatarGroup.d.vue.ts'),
       join(root, 'src/composables/useAvatarGroup.d.ts'),
       join(root, 'src/utils/index.d.mts'),
@@ -541,7 +715,9 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
     })
     const result = await emitVueDeclarations(sources, { cwd: root, cache: false, emitLegacyDeclarationAlias: true })
     expect(result.diagnostics).toEqual([])
-    expect([...result.files.keys()].sort()).toEqual([
+    expect([
+      ...result.files.keys(),
+    ].sort()).toEqual([
       join(root, 'Foo.d.vue.ts'),
       join(root, 'Foo.vue.d.ts'),
       join(root, 'common.d.cts'),
@@ -557,13 +733,17 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
       'size.ts': 'export const size = ambientSize\n',
       'ambient.d.ts': `declare const ambientSize: 'sm'\n`,
     })
-    const cache = createFileSystemDtsCache({ dir: join(root, 'cache') })
+    const cache = createFileSystemDtsCache({
+      dir: join(root, 'cache'),
+    })
 
     const first = await emitVueDeclarations(sources, { cwd: root, cache })
     expect(first.diagnostics).toEqual([])
     expect(first.files.get(join(root, 'size.d.ts'))).toContain('size: "sm"')
 
-    const changed = sources.map(file => file.id.endsWith('.d.ts') ? { ...file, source: `declare const ambientSize: 'lg'\n` } : file)
+    const changed = sources.map(file => file.id.endsWith('.d.ts')
+      ? { ...file, source: `declare const ambientSize: 'lg'\n` }
+      : file)
     const second = await emitVueDeclarations(changed, { cwd: root, cache })
     expect(second.diagnostics).toEqual([])
     expect(second.files.get(join(root, 'size.d.ts'))).toContain('size: "lg"')
@@ -582,7 +762,10 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
     const emit = async (files: VueDeclarationSource[]) => {
       const result = await emitVueDeclarations(files, { cwd: root, cache: false, session })
       expect(result.diagnostics).toEqual([])
-      return [result.files.get(join(root, 'size.d.ts')), result.files.get(join(root, 'Size.d.vue.ts'))]
+      return [
+        result.files.get(join(root, 'size.d.ts')),
+        result.files.get(join(root, 'Size.d.vue.ts')),
+      ]
     }
 
     const [size, sfc] = await emit(emitted)
@@ -594,7 +777,9 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
     expect(dependencySize).toContain('size: "lg"')
     expect(dependencySfc).toContain('sfcSize: "lg"')
 
-    const [sourceSize, sourceSfc] = await emit(emitted.map(file => file.id.endsWith('size.ts') ? { ...file, source: `export const size = ['md' as const][0]\n` } : file))
+    const [sourceSize, sourceSfc] = await emit(emitted.map(file => file.id.endsWith('size.ts')
+      ? { ...file, source: `export const size = ['md' as const][0]\n` }
+      : file))
     expect(sourceSize).toContain('size: "md"')
     expect(sourceSfc).toContain('sfcSize: "md"')
   })
@@ -620,7 +805,10 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
 
   it('resolves imports again with a session when a `package.json` they use changes', { timeout: 50_000 }, async () => {
     const { root, sources } = await writeFixture('session-package-json', {
-      'package.json': JSON.stringify({ name: 'sizes', imports: { '#size': './sm.ts' } }),
+      'package.json': JSON.stringify({
+        name: 'sizes',
+        imports: { '#size': './sm.ts' },
+      }),
       'size.ts': `import { size as base } from '#size'\nexport const size = base\n`,
       'sm.ts': `export const size = 'sm' as const\n`,
       'lg.ts': `export const size = 'lg' as const\n`,
@@ -634,7 +822,10 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
     }
 
     expect(await emit()).toContain('size: "sm"')
-    await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'sizes', imports: { '#size': './lg.ts' } }))
+    await writeFile(join(root, 'package.json'), JSON.stringify({
+      name: 'sizes',
+      imports: { '#size': './lg.ts' },
+    }))
     expect(await emit()).toContain('size: "lg"')
   })
 
@@ -663,10 +854,30 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
 
   it('shares parsed declaration files between projects with a session', { timeout: 50_000 }, async () => {
     const { root, sources } = await writeFixture('session-projects', {
-      'tsconfig.json': JSON.stringify({ files: [], references: [{ path: './app' }, { path: './server' }] }),
-      'app/tsconfig.json': JSON.stringify({ compilerOptions: { module: 'preserve', moduleDetection: 'force', lib: ['esnext', 'dom'] }, include: ['.'] }),
+      'tsconfig.json': JSON.stringify({
+        files: [],
+        references: [
+          { path: './app' },
+          { path: './server' },
+        ],
+      }),
+      'app/tsconfig.json': JSON.stringify({
+        compilerOptions: {
+          module: 'preserve',
+          moduleDetection: 'force',
+          lib: ['esnext', 'dom'],
+        },
+        include: ['.'],
+      }),
       'app/Size.vue': `<script lang="ts">\nexport const size = document.title\n</script>\n<template><div /></template>\n`,
-      'server/tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', lib: ['esnext'] }, include: ['.'] }),
+      'server/tsconfig.json': JSON.stringify({
+        compilerOptions: {
+          module: 'esnext',
+          moduleResolution: 'bundler',
+          lib: ['esnext'],
+        },
+        include: ['.'],
+      }),
       'server/size.ts': `export const size = [1].at(0)\n`,
     })
     const emitted = sources.filter(source => !source.id.endsWith('.json'))
@@ -674,9 +885,17 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
     const emit = async (session?: VueDeclarationSession) => {
       performance.enable()
       try {
-        const result = await emitVueDeclarations(emitted, { cwd: root, tsconfig: 'tsconfig.json', cache: false, session })
+        const result = await emitVueDeclarations(emitted, {
+          cwd: root,
+          tsconfig: 'tsconfig.json',
+          cache: false,
+          session,
+        })
         expect(result.diagnostics).toEqual([])
-        return { result, parses: performance.getCount('beforeParse') }
+        return {
+          result,
+          parses: performance.getCount('beforeParse'),
+        }
       }
       finally {
         performance.disable()
@@ -691,10 +910,26 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
 
   it('keeps the sources of a project that a call with a session does not emit', { timeout: 50_000 }, async () => {
     const { root, sources } = await writeFixture('session-retained-project', {
-      'tsconfig.json': JSON.stringify({ files: [], references: [{ path: './app' }, { path: './server' }] }),
-      'app/tsconfig.json': JSON.stringify({ compilerOptions: { lib: ['esnext', 'dom'] }, include: ['.'] }),
+      'tsconfig.json': JSON.stringify({
+        files: [],
+        references: [
+          { path: './app' },
+          { path: './server' },
+        ],
+      }),
+      'app/tsconfig.json': JSON.stringify({
+        compilerOptions: {
+          lib: ['esnext', 'dom'],
+        },
+        include: ['.'],
+      }),
       'app/size.ts': `export const size = document.title\n`,
-      'server/tsconfig.json': JSON.stringify({ compilerOptions: { lib: ['esnext'] }, include: ['.'] }),
+      'server/tsconfig.json': JSON.stringify({
+        compilerOptions: {
+          lib: ['esnext'],
+        },
+        include: ['.'],
+      }),
       'server/size.ts': `export const size = [1].at(0)\n`,
     })
     const emitted = sources.filter(source => !source.id.endsWith('.json'))
@@ -702,7 +937,12 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
     const emit = async (session: VueDeclarationSession, files = emitted) => {
       performance.enable()
       try {
-        expect((await emitVueDeclarations(files, { cwd: root, tsconfig: 'tsconfig.json', cache: false, session })).diagnostics).toEqual([])
+        expect((await emitVueDeclarations(files, {
+          cwd: root,
+          tsconfig: 'tsconfig.json',
+          cache: false,
+          session,
+        })).diagnostics).toEqual([])
         return performance.getCount('beforeParse')
       }
       finally {
@@ -725,7 +965,13 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
       'src/components/AvatarGroup.vue': avatarGroup,
       'src/composables/useAvatarGroup.ts': useAvatarGroup('#components/AvatarGroup.vue'),
     })
-    const result = await emitVueDeclarations(sources, { cwd: root, cache: false, paths: { '#components/*': ['./src/components/*'] } })
+    const result = await emitVueDeclarations(sources, {
+      cwd: root,
+      cache: false,
+      paths: {
+        '#components/*': ['./src/components/*'],
+      },
+    })
     expect(result.diagnostics).toEqual([])
     expect(result.files.get(join(root, 'src/composables/useAvatarGroup.d.ts'))).toContain(`ComputedRef<"xs" | "sm" | "md">`)
   })
@@ -744,11 +990,23 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
     const result = await emitVueDeclarations(emitted, { cwd: root, cache: false })
     const byCode = Object.fromEntries(result.diagnostics.map(diagnostic => [diagnostic.code, diagnostic]))
     expect(result.diagnostics).toHaveLength(2)
-    expect(byCode[2322]).toMatchObject({ kind: 'semantic', file: join(root, 'src/semantic.ts'), line: 1, column: 14 })
-    expect(byCode[2883]).toMatchObject({ kind: 'declaration', file: join(root, 'src/portability.ts') })
+    expect(byCode[2322]).toMatchObject({
+      kind: 'semantic',
+      file: join(root, 'src/semantic.ts'),
+      line: 1,
+      column: 14,
+    })
+    expect(byCode[2883]).toMatchObject({
+      kind: 'declaration',
+      file: join(root, 'src/portability.ts'),
+    })
     expect(isDeclarationEmitDiagnostic(byCode[2322]!)).toBe(false)
     expect(isDeclarationEmitDiagnostic(byCode[2883]!)).toBe(true)
-    expect([...result.files.keys()]).toEqual([join(root, 'src/semantic.d.ts')])
+    expect([
+      ...result.files.keys(),
+    ]).toEqual([
+      join(root, 'src/semantic.d.ts'),
+    ])
   })
 
   it('only returns syntax and declaration emit errors without type checking', { timeout: 50_000 }, async () => {
@@ -769,8 +1027,16 @@ describe('emitVueDeclarations (TypeScript sources)', () => {
     }
 
     const unchecked = await emitVueDeclarations(emitted, { cwd: root, cache, typeCheck: false })
-    expect(unchecked.diagnostics.map(diagnostic => [diagnostic.code, diagnostic.kind])).toEqual([[2883, 'declaration'], [1005, 'syntactic']])
-    expect([...unchecked.files.keys()]).toEqual([join(root, 'src/semantic.d.ts'), join(root, 'src/Syntax.d.vue.ts')])
+    expect(unchecked.diagnostics.map(diagnostic => [diagnostic.code, diagnostic.kind])).toEqual([
+      [2883, 'declaration'],
+      [1005, 'syntactic'],
+    ])
+    expect([
+      ...unchecked.files.keys(),
+    ]).toEqual([
+      join(root, 'src/semantic.d.ts'),
+      join(root, 'src/Syntax.d.vue.ts'),
+    ])
     expect(unchecked.files.get(join(root, 'src/semantic.d.ts'))).toContain('n: number')
 
     const semantic = emitted.filter(source => source.id.endsWith('semantic.ts'))
@@ -796,13 +1062,18 @@ describe('emitVueDeclarations (project tsconfig)', () => {
       await writeFile(join(root, path), contents)
     }
     const id = join(root, 'src/Component.vue')
-    const result = await emitVueDeclarations([{ id, source: files['src/Component.vue']! }], {
+    const result = await emitVueDeclarations([
+      { id, source: files['src/Component.vue']! },
+    ], {
       cwd: root,
       tsconfig: 'tsconfig.json',
       paths,
       cache: false,
     })
-    return { ...result, dts: dtsOf(result, id) }
+    return {
+      ...result,
+      dts: dtsOf(result, id),
+    }
   }
 
   const usesAmbientType = [
@@ -814,7 +1085,9 @@ describe('emitVueDeclarations (project tsconfig)', () => {
 
   it('includes ambient declarations from the tsconfig `include`', { timeout: 50_000 }, async () => {
     const { dts, diagnostics } = await emitFixture('ambient', {
-      'tsconfig.json': JSON.stringify({ include: ['src', 'types'] }),
+      'tsconfig.json': JSON.stringify({
+        include: ['src', 'types'],
+      }),
       'types/ambient.d.ts': `type AmbientSize = 'sm' | 'lg'\n`,
       'src/Component.vue': usesAmbientType,
     })
@@ -824,7 +1097,10 @@ describe('emitVueDeclarations (project tsconfig)', () => {
 
   it('uses the `noUncheckedSideEffectImports` setting of the project', { timeout: 50_000 }, async () => {
     const files = (noUncheckedSideEffectImports: boolean) => ({
-      'tsconfig.json': JSON.stringify({ compilerOptions: { noUncheckedSideEffectImports }, include: ['src'] }),
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: { noUncheckedSideEffectImports },
+        include: ['src'],
+      }),
       'src/Component.vue': `<script setup lang="ts">import './styles.css'\ndefineProps<{ msg: string }>()\n</script><template><div /></template>`,
     })
     const unchecked = await emitFixture('side-effect-imports-unchecked', files(false))
@@ -836,7 +1112,10 @@ describe('emitVueDeclarations (project tsconfig)', () => {
 
   it('uses the strictness of the project', { timeout: 50_000 }, async () => {
     const { dts, diagnostics } = await emitFixture('not-strict', {
-      'tsconfig.json': JSON.stringify({ compilerOptions: { strict: false }, include: ['src'] }),
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: { strict: false },
+        include: ['src'],
+      }),
       'src/Component.vue': [
         '<script setup lang="ts">',
         'const found = [1, 2].find(n => n > 1)',
@@ -851,7 +1130,9 @@ describe('emitVueDeclarations (project tsconfig)', () => {
 
   it('ignores errors in other files of the project', { timeout: 50_000 }, async () => {
     const { dts, diagnostics } = await emitFixture('unrelated-errors', {
-      'tsconfig.json': JSON.stringify({ include: ['src', 'types'] }),
+      'tsconfig.json': JSON.stringify({
+        include: ['src', 'types'],
+      }),
       'types/ambient.d.ts': `type AmbientSize = 'sm' | 'lg'\n`,
       'src/server.ts': `export const port: number = 'invalid'\n`,
       'src/Component.vue': usesAmbientType,
@@ -886,24 +1167,33 @@ describe('emitVueDeclarations (project tsconfig)', () => {
 
   it('returns errors in the emitted SFCs', { timeout: 50_000 }, async () => {
     const { dts, diagnostics } = await emitFixture('sfc-errors', {
-      'tsconfig.json': JSON.stringify({ include: ['src'] }),
+      'tsconfig.json': JSON.stringify({
+        include: ['src'],
+      }),
       'src/Component.vue': '<script setup lang="ts">const n: number = \'one\'</script><template><div>{{ n }}</div></template>',
     })
-    expect(diagnostics).toEqual([expect.objectContaining({
-      code: 2322,
-      category: 'error',
-      kind: 'semantic',
-      file: join(dir, 'sfc-errors/src/Component.vue'),
-      line: 1,
-      column: 31,
-    })])
+    expect(diagnostics).toEqual([
+      expect.objectContaining({
+        code: 2322,
+        category: 'error',
+        kind: 'semantic',
+        file: join(dir, 'sfc-errors/src/Component.vue'),
+        line: 1,
+        column: 31,
+      }),
+    ])
     expect(dts).toContain('DefineComponent')
   })
 
   it('merges `paths` over the tsconfig paths', { timeout: 50_000 }, async () => {
     const { dts, diagnostics } = await emitFixture('merged-paths', {
       'tsconfig.json': JSON.stringify({
-        compilerOptions: { paths: { '#kept': ['./src/kept.ts'], '#replaced': ['./src/wrong.ts'] } },
+        compilerOptions: {
+          paths: {
+            '#kept': ['./src/kept.ts'],
+            '#replaced': ['./src/wrong.ts'],
+          },
+        },
         include: ['src'],
       }),
       'src/kept.ts': 'export interface Kept { label: string }\n',
@@ -918,7 +1208,9 @@ describe('emitVueDeclarations (project tsconfig)', () => {
         '</script>',
         '<template><div>{{ size }}</div></template>',
       ].join('\n'),
-    }, { '#replaced': ['./src/right.ts'] })
+    }, {
+      '#replaced': ['./src/right.ts'],
+    })
     expect(diagnostics).toEqual([])
     expect(dts).toContain('Kept')
   })
@@ -927,10 +1219,17 @@ describe('emitVueDeclarations (project tsconfig)', () => {
     const { dts, diagnostics } = await emitFixture('solution', {
       'tsconfig.json': JSON.stringify({
         files: [],
-        references: [{ path: './.nuxt/tsconfig.server.json' }, { path: './.nuxt/tsconfig.app.json' }],
+        references: [
+          { path: './.nuxt/tsconfig.server.json' },
+          { path: './.nuxt/tsconfig.app.json' },
+        ],
       }),
-      '.nuxt/tsconfig.server.json': JSON.stringify({ include: ['../server'] }),
-      '.nuxt/tsconfig.app.json': JSON.stringify({ include: ['../src', './types'] }),
+      '.nuxt/tsconfig.server.json': JSON.stringify({
+        include: ['../server'],
+      }),
+      '.nuxt/tsconfig.app.json': JSON.stringify({
+        include: ['../src', './types'],
+      }),
       '.nuxt/types/ambient.d.ts': `type AmbientSize = 'sm' | 'lg'\n`,
       'server/index.ts': 'export {}\n',
       'src/Component.vue': usesAmbientType,
@@ -944,12 +1243,17 @@ describe('emitVueDeclarations (project tsconfig)', () => {
     await mkdir(root, { recursive: true })
     await writeFile(join(root, 'tsconfig.json'), JSON.stringify({
       files: [],
-      references: [{ path: './app' }, { path: './server' }],
+      references: [
+        { path: './app' },
+        { path: './server' },
+      ],
     }))
     const files = []
     for (const name of ['app', 'server']) {
       await mkdir(join(root, name), { recursive: true })
-      await writeFile(join(root, name, 'tsconfig.json'), JSON.stringify({ include: ['.'] }))
+      await writeFile(join(root, name, 'tsconfig.json'), JSON.stringify({
+        include: ['.'],
+      }))
       await writeFile(join(root, name, 'ambient.d.ts'), `type ProjectKind = '${name}'\n`)
       const id = join(root, name, 'Component.vue')
       const source = `<script setup lang="ts">const kind: ProjectKind = '${name}'\ndefineProps<{ kind: ProjectKind }>()\n</script><template><div>{{ kind }}</div></template>`
@@ -957,7 +1261,11 @@ describe('emitVueDeclarations (project tsconfig)', () => {
       files.push({ id, source })
     }
 
-    const result = await emitVueDeclarations(files, { cwd: root, tsconfig: join(root, 'tsconfig.json'), cache: false })
+    const result = await emitVueDeclarations(files, {
+      cwd: root,
+      tsconfig: join(root, 'tsconfig.json'),
+      cache: false,
+    })
     expect(result.diagnostics).toEqual([])
     for (const { id } of files) {
       expect(dtsOf(result, id)).toContain('ProjectKind')

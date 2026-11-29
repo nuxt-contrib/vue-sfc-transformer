@@ -71,7 +71,10 @@ describe('loadToolchain', () => {
 
     expect(() => loadToolchain(root)).toThrowError(`TypeScript 7.1.0-beta loaded from ${join(root, 'node_modules/vue-tsc/package.json')} has no JavaScript API.`)
 
-    const typescript = { ...loadToolchain(dir).ts, version: '5.9.0-custom' }
+    const typescript = {
+      ...loadToolchain(dir).ts,
+      version: '5.9.0-custom',
+    }
     const toolchain = loadToolchain(root, typescript)
     expect(toolchain.ts).toBe(typescript)
     expect(toolchain.versions.typescript).toBe('5.9.0-custom')

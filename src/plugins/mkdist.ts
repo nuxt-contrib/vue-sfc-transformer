@@ -25,7 +25,9 @@ let cachedTranspiler: Promise<ScriptTranspiler> | undefined
  */
 function loadTranspiler(preferEsbuild: boolean): Promise<ScriptTranspiler> {
   cachedTranspiler ||= (async () => {
-    const loaders = preferEsbuild ? [loadEsbuild, loadRolldown] : [loadRolldown, loadEsbuild]
+    const loaders = preferEsbuild
+      ? [loadEsbuild, loadRolldown]
+      : [loadRolldown, loadEsbuild]
     for (const loader of loaders) {
       const transpiler = await loader()
       if (transpiler) {
@@ -52,7 +54,9 @@ async function loadEsbuild(): Promise<ScriptTranspiler | undefined> {
             jsx: 'preserve' as const,
           }
         : { loader: 'ts' }),
-      tsconfigRaw: { compilerOptions: { target: 'ESNext', verbatimModuleSyntax: true } },
+      tsconfigRaw: {
+        compilerOptions: { target: 'ESNext', verbatimModuleSyntax: true },
+      },
     })
     return output
   }
@@ -68,7 +72,9 @@ async function loadRolldown(): Promise<ScriptTranspiler | undefined> {
     const result = await rolldown.transform(`__sfc.${lang}`, code, {
       lang,
       sourcemap: false,
-      ...(isJsx ? { jsx: 'preserve' as const } : {}),
+      ...(isJsx
+        ? { jsx: 'preserve' as const }
+        : {}),
       // Usage-based elision would drop imports referenced only in the template,
       // which this transform never sees.
       typescript: { onlyRemoveTypeImports: true },
@@ -93,7 +99,9 @@ function isMkdistSupportDualVueDts(): boolean {
     const require = createRequire(import.meta.url)
     const mkdistPath = require.resolve('mkdist').replace(BACKSLASH_REGEX, '/')
     const lastNodeModules = mkdistPath.lastIndexOf('/mkdist/')
-    const withoutDist = lastNodeModules !== -1 ? mkdistPath.slice(0, lastNodeModules) : mkdistPath
+    const withoutDist = lastNodeModules !== -1
+      ? mkdistPath.slice(0, lastNodeModules)
+      : mkdistPath
     const packageJson = readFileSync(join(withoutDist, 'mkdist/package.json'), 'utf-8')
     const { version = '0.0.0' } = JSON.parse(packageJson) as { version: string }
     const [major = 0, minor = 0, patch = 0] = version.split('.').map(n => Number.parseInt(n))
@@ -128,7 +136,9 @@ export const vueLoader: Loader = async (input, mkdistContext) => {
   const loadFile: VueSFCTransformerFileLoader = async (file, context) => {
     if (context.block.type === 'script') {
       const isJsx = file.extension === '.jsx' || file.extension === '.tsx'
-      return [{ extension: '.js', content: await transpileScript(file.content, isJsx, esbuildOptions) }]
+      return [
+        { extension: '.js', content: await transpileScript(file.content, isJsx, esbuildOptions) },
+      ]
     }
 
     const result = await mkdistContext.loadFile({

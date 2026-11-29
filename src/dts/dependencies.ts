@@ -61,7 +61,9 @@ export function collectProgramInputs(
   const depth = nodeModulesDepth(rootDir)
   const inPackage = (path: string): boolean => nodeModulesDepth(path) > depth
   const isPackageFile = (sourceFile: TypeScript.SourceFile): boolean => {
-    const fileName = preserveSymlinks ? ts.sys.realpath?.(sourceFile.fileName) ?? sourceFile.fileName : sourceFile.fileName
+    const fileName = preserveSymlinks
+      ? ts.sys.realpath?.(sourceFile.fileName) ?? sourceFile.fileName
+      : sourceFile.fileName
     return inPackage(fileName) && program.isSourceFileFromExternalLibrary(sourceFile)
   }
 
@@ -119,7 +121,9 @@ export function collectProgramInputs(
       targets.push(undefined)
     }
     for (const reference of sourceFile.referencedFiles) {
-      const path = isAbsolute(reference.fileName) ? reference.fileName : join(dirname(sourceFile.fileName), reference.fileName)
+      const path = isAbsolute(reference.fileName)
+        ? reference.fileName
+        : join(dirname(sourceFile.fileName), reference.fileName)
       targets.push(REFERENCE_EXTENSIONS.map(extension => program.getSourceFile(`${path}${extension}`)).find(Boolean))
     }
     edges.set(sourceFile, targets)
@@ -149,7 +153,14 @@ export function collectProgramInputs(
     dependenciesOf(fileName) {
       const sourceFile = program.getSourceFile(fileName)
       const local = sourceFile && global && union([sourceFile])
-      const names = local ? [...new Set([...global!, ...local])].sort() : all
+      const names = local
+        ? [
+            ...new Set([
+              ...global!,
+              ...local,
+            ]),
+          ].sort()
+        : all
       return names.filter(name => name !== normalize(fileName))
     },
   }
@@ -180,7 +191,9 @@ function reachableTrackedFiles(
       continue
     }
     enter(root)
-    const work: Array<[TypeScript.SourceFile, number]> = [[root, 0]]
+    const work: Array<[TypeScript.SourceFile, number]> = [
+      [root, 0],
+    ]
     while (work.length) {
       const frame = work.at(-1)!
       const [sourceFile, next] = frame

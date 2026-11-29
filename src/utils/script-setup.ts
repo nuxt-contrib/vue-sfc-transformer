@@ -225,9 +225,13 @@ function processDefineModel(node: Expression, context: Context): string | undefi
     codegenArgs.push(`"${modelNameDecl.value}"`)
   }
 
-  const codegenType = model.length === 1 ? model[0] : `[${model.join(', ')}]`
+  const codegenType = model.length === 1
+    ? model[0]
+    : `[${model.join(', ')}]`
   const codegenSkipCheck = skipCheck ? 'skipCheck: true' : ''
-  const codegenExtra = modelRuntimeDecl ? `...${context.ctx.getString(modelRuntimeDecl)}` : ''
+  const codegenExtra = modelRuntimeDecl
+    ? `...${context.ctx.getString(modelRuntimeDecl)}`
+    : ''
   codegenArgs.push(`{ ${[`type: ${codegenType}`, codegenSkipCheck, codegenExtra].filter(s => !!s).join(', ')} }`)
 
   return `${DEFINE_MODEL}(${codegenArgs.join(', ')})`

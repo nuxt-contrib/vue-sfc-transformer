@@ -61,7 +61,9 @@ describe('createFileSystemDtsCache', () => {
   })
 
   it('handles concurrent writes of the same key in the same millisecond', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.useFakeTimers({
+      toFake: ['Date'],
+    })
     try {
       const cache = createFileSystemDtsCache({ dir })
       const values = Array.from({ length: 8 }, (_, i) => `declare const _: ${i}\n`)

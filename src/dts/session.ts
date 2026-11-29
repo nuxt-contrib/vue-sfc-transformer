@@ -36,7 +36,10 @@ const states = new WeakMap<VueDeclarationSession, SessionState>()
  */
 export function createVueDeclarationSession(): VueDeclarationSession {
   const session = Object.freeze({}) as VueDeclarationSession
-  states.set(session, { sourceFiles: new Map(), programs: new Map() })
+  states.set(session, {
+    sourceFiles: new Map(),
+    programs: new Map(),
+  })
   return session
 }
 
@@ -53,7 +56,9 @@ export interface SourceFileReuse {
 
 export function reuseSourceFiles(session: VueDeclarationSession, ts: typeof TypeScript): SourceFileReuse {
   const state = states.get(session)!
-  const previous = state.ts === ts ? state.sourceFiles : new Map<string, TypeScript.SourceFile>()
+  const previous = state.ts === ts
+    ? state.sourceFiles
+    : new Map<string, TypeScript.SourceFile>()
   const next = new Map<string, TypeScript.SourceFile>()
   const programs = new Map<string, SessionProgram>()
   const registry = ts.createDocumentRegistry()
@@ -68,11 +73,20 @@ export function reuseSourceFiles(session: VueDeclarationSession, ts: typeof Type
           ? languageVersionOrOptions
           : { languageVersion: languageVersionOrOptions }
         const { languageVersion, impliedNodeFormat, jsDocParsingMode, setExternalModuleIndicator } = createOptions
-        const fileKey = [fileName, languageVersion, impliedNodeFormat, jsDocParsingMode].join('\0')
-        const declarationKey = shareDeclarationFiles && setExternalModuleIndicator ? `\0${fileKey}` : undefined
+        const fileKey = [
+          fileName,
+          languageVersion,
+          impliedNodeFormat,
+          jsDocParsingMode,
+        ].join('\0')
+        const declarationKey = shareDeclarationFiles && setExternalModuleIndicator
+          ? `\0${fileKey}`
+          : undefined
         const key = `${optionsKey}\0${fileKey}`
         if (!shouldCreateNewSourceFile) {
-          const declaration = declarationKey === undefined ? undefined : next.get(declarationKey) ?? previous.get(declarationKey)
+          const declaration = declarationKey === undefined
+            ? undefined
+            : next.get(declarationKey) ?? previous.get(declarationKey)
           if (declaration && hasModuleIndicator(declaration, setExternalModuleIndicator!) && declaration.text === host.readFile(fileName)) {
             next.set(declarationKey!, declaration)
             used.add(declarationKey!)
@@ -87,7 +101,9 @@ export function reuseSourceFiles(session: VueDeclarationSession, ts: typeof Type
         }
         const sourceFile = getSourceFile(fileName, languageVersionOrOptions, onError, shouldCreateNewSourceFile)
         if (sourceFile) {
-          const sourceFileKey = declarationKey !== undefined && sourceFile.isDeclarationFile ? declarationKey : key
+          const sourceFileKey = declarationKey !== undefined && sourceFile.isDeclarationFile
+            ? declarationKey
+            : key
           next.set(sourceFileKey, sourceFile)
           used.add(sourceFileKey)
         }
@@ -95,12 +111,16 @@ export function reuseSourceFiles(session: VueDeclarationSession, ts: typeof Type
       }
       return used
     },
-    previousProgram: key => state.ts === ts ? state.programs.get(key) : undefined,
+    previousProgram: key => state.ts === ts
+      ? state.programs.get(key)
+      : undefined,
     keepProgram(key, program) {
       programs.set(key, program)
     },
     retainProgram(key) {
-      const program = state.ts === ts ? state.programs.get(key) : undefined
+      const program = state.ts === ts
+        ? state.programs.get(key)
+        : undefined
       if (!program || programs.has(key)) {
         return
       }

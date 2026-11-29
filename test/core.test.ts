@@ -60,7 +60,11 @@ describe('transformVueSfc', () => {
     const flagsPath = '/virtual/vue-sfc-transformer/types/flags.ts'
 
     const tsconfig = JSON.stringify({
-      compilerOptions: { paths: { '#alias': ['./types/flags.ts'] } },
+      compilerOptions: {
+        paths: {
+          '#alias': ['./types/flags.ts'],
+        },
+      },
     })
     const flags = 'export type Flags = { enabled: boolean }\n'
 
@@ -86,7 +90,9 @@ describe('transformVueSfc', () => {
 
     await expect(transformVueSfc(source, id)).rejects.toThrow('Failed to resolve import source "#alias".')
 
-    const result = await transformVueSfc(source, id, { script: { fs } })
+    const result = await transformVueSfc(source, id, {
+      script: { fs },
+    })
     expect(result.code).toContain('type: Boolean')
   })
 
@@ -111,17 +117,46 @@ describe('transformVueSfc', () => {
       '</script>',
     ].join('\n')
 
-    const result = await transformVueSfc(source, id, { script: { fs, globalTypeFiles: [globalFile] } })
+    const result = await transformVueSfc(source, id, {
+      script: {
+        fs,
+        globalTypeFiles: [globalFile],
+      },
+    })
     expect(result.code).toContain('type: Boolean')
   })
 })
 
 describe('isDeclarationEmitDiagnostic', () => {
-  it.each([1005, 1128, 2527, 2742, 2883, 4023, 4058, 4078, 4094, 4118, 5088, 7056, 9005, 9010, 9039])('treats TS%i as emit-affecting', (code) => {
+  it.each([
+    1005,
+    1128,
+    2527,
+    2742,
+    2883,
+    4023,
+    4058,
+    4078,
+    4094,
+    4118,
+    5088,
+    7056,
+    9005,
+    9010,
+    9039,
+  ])('treats TS%i as emit-affecting', (code) => {
     expect(isDeclarationEmitDiagnostic(code)).toBe(true)
   })
 
-  it.each([2307, 2322, 2345, 4104, 4111, 4114, 18048])('treats TS%i as not emit-affecting', (code) => {
+  it.each([
+    2307,
+    2322,
+    2345,
+    4104,
+    4111,
+    4114,
+    18048,
+  ])('treats TS%i as not emit-affecting', (code) => {
     expect(isDeclarationEmitDiagnostic(code)).toBe(false)
   })
 

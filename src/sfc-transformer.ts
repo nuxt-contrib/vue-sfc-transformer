@@ -74,7 +74,15 @@ export function defineVueSFCTransformer(options?: VueSFCTransformerOptions): Vue
       )
     }
 
-    const loaderContext: BlockLoaderContext = { isTs, isJsx, path, srcPath, raw: input, sfc, loadFile }
+    const loaderContext: BlockLoaderContext = {
+      isTs,
+      isJsx,
+      path,
+      srcPath,
+      raw: input,
+      sfc,
+      loadFile,
+    }
     const results = await Promise.all(blocks.map(async (block) => {
       const blockLoader = blockLoaders[block.type]
       const result = await blockLoader?.(block, loaderContext).catch((cause) => {
@@ -101,7 +109,9 @@ export function defineVueSFCTransformer(options?: VueSFCTransformerOptions): Vue
               return undefined
             }
 
-            return value === true ? key : `${key}="${escapeSfcAttrValue(value)}"`
+            return value === true
+              ? key
+              : `${key}="${escapeSfcAttrValue(value)}"`
           })
           .filter(item => !!item)
           .join(' ')

@@ -24,10 +24,16 @@ async function heapUsed(): Promise<number> {
 
 describe('emitVueDeclarations (memory)', () => {
   const dir = fileURLToPath(new URL('../node_modules/.tmp/dts-memory', import.meta.url))
-  const types: VueDeclarationSource = { id: join(dir, 'types.ts'), source: 'export interface Item { id: string, name: string }\n' }
+  const types: VueDeclarationSource = {
+    id: join(dir, 'types.ts'),
+    source: 'export interface Item { id: string, name: string }\n',
+  }
   const sources: VueDeclarationSource[] = [
     types,
-    { id: join(dir, 'index.ts'), source: `export { default as Item0 } from './Item0.vue'\nexport const useItem = (id: string) => ({ id, name: id })\n` },
+    {
+      id: join(dir, 'index.ts'),
+      source: `export { default as Item0 } from './Item0.vue'\nexport const useItem = (id: string) => ({ id, name: id })\n`,
+    },
   ]
   for (let i = 0; i < 3; i++) {
     sources.push({
@@ -73,7 +79,9 @@ describe('emitVueDeclarations (memory)', () => {
     await emit(sources, session)
     const before = await heapUsed()
     for (let i = 0; i < 8; i++) {
-      await emit(sources.map(file => file === types ? { ...file, source: `${file.source}export const version = ${i}\n` } : file), session)
+      await emit(sources.map(file => file === types
+        ? { ...file, source: `${file.source}export const version = ${i}\n` }
+        : file), session)
     }
     expect(await heapUsed() - before).toBeLessThan(30 * 1024 * 1024)
   })

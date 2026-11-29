@@ -53,7 +53,9 @@ export function getSfcScriptLang(
   }
 
   const emptyScriptLang = findEmptyScriptLang(raw)
-  return isKnownLang(emptyScriptLang) ? emptyScriptLang : 'js'
+  return isKnownLang(emptyScriptLang)
+    ? emptyScriptLang
+    : 'js'
 }
 
 function isKnownLang(lang?: string): lang is KnownSFCLang {

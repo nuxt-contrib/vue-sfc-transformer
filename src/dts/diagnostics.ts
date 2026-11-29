@@ -88,7 +88,9 @@ export function toDeclarationDiagnostic(
 
 export function formatDeclarationDiagnostic(diagnostic: DeclarationDiagnostic, cwd: string): string {
   const location = diagnostic.file
-    ? `${relative(cwd, diagnostic.file)}${diagnostic.line === undefined ? '' : `(${diagnostic.line},${diagnostic.column})`}: `
+    ? `${relative(cwd, diagnostic.file)}${diagnostic.line === undefined
+      ? ''
+      : `(${diagnostic.line},${diagnostic.column})`}: `
     : ''
   return `${location}${diagnostic.category} TS${diagnostic.code}: ${diagnostic.message}`
 }

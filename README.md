@@ -95,7 +95,9 @@ import { vueSfcPlugin } from 'vue-sfc-transformer/rolldown'
 
 export default defineConfig({
   entry: ['src/index.ts'],
-  plugins: [vueSfcPlugin({ srcDir: 'src' })],
+  plugins: [
+    vueSfcPlugin({ srcDir: 'src' })
+  ],
 })
 ```
 
@@ -119,7 +121,9 @@ export default defineConfig({
   entry: ['src/runtime/**/*.ts', emptyEntry],
   root: 'src/runtime',
   unbundle: true,
-  plugins: [vueSfcPlugin({ srcDir: 'src/runtime' })],
+  plugins: [
+    vueSfcPlugin({ srcDir: 'src/runtime' })
+  ],
 })
 ```
 
@@ -137,7 +141,10 @@ vueSfcPlugin({ srcDir: 'src/runtime', tsconfig: 'tsconfig.json', declarationDiag
 vueSfcPlugin({
   srcDir: 'src/runtime',
   tsconfig: 'tsconfig.json',
-  paths: { 'my-module': ['./src/module.ts'], 'my-module/*': ['./src/*'] },
+  paths: {
+    'my-module': ['./src/module.ts'],
+    'my-module/*': ['./src/*']
+  },
 })
 ```
 
@@ -154,7 +161,9 @@ import { vueSfcPlugin } from 'vue-sfc-transformer/rolldown'
 
 vueSfcPlugin({
   srcDir: 'src',
-  cache: createStorage({ driver: redisDriver({ url: 'redis://…' }) }),
+  cache: createStorage({
+    driver: redisDriver({ url: 'redis://…' })
+  }),
 })
 ```
 
@@ -176,7 +185,9 @@ const source = await readFile(id, 'utf8')
 
 const { code } = await transformVueSfc(source, id, { transform })
 
-const { files, diagnostics } = await emitVueDeclarations([{ id, source }], { cwd: '/project', tsconfig: 'tsconfig.json' })
+const { files, diagnostics } = await emitVueDeclarations([
+  { id, source }
+], { cwd: '/project', tsconfig: 'tsconfig.json' })
 files.get('/project/src/runtime/Button.d.vue.ts')
 
 const fatal = diagnostics.filter(d => d.category === 'error' && isDeclarationEmitDiagnostic(d))
@@ -191,7 +202,9 @@ const { code } = await transformVueSfc(source, id, {
   script: {
     fs: {
       fileExists: file => file === tsconfigPath || ts.sys.fileExists(file),
-      readFile: file => file === tsconfigPath ? tsconfig : ts.sys.readFile(file),
+      readFile: file => file === tsconfigPath
+        ? tsconfig
+        : ts.sys.readFile(file),
       realpath: ts.sys.realpath,
     },
   },

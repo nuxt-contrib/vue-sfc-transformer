@@ -38,7 +38,13 @@ export function resolveDeclarationProjects(
   }
   if (paths) {
     for (const project of projects) {
-      project.options = { ...project.options, paths: { ...project.options.paths, ...paths } }
+      project.options = {
+        ...project.options,
+        paths: {
+          ...project.options.paths,
+          ...paths,
+        },
+      }
     }
   }
   return projects
@@ -67,5 +73,9 @@ function collectProjects(toolchain: Toolchain, tsconfig: string, projects: Decla
     }
     return
   }
-  projects.push({ options: parsed.options, fileNames: parsed.fileNames.map(normalize), vueOptions })
+  projects.push({
+    options: parsed.options,
+    fileNames: parsed.fileNames.map(normalize),
+    vueOptions,
+  })
 }
