@@ -40,7 +40,14 @@ describe('vueSfcPlugin `transform` option', { timeout: 60_000 }, () => {
       entry: ['src/index.ts'],
       outDir: 'dist',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: root, cache: false, transform: spy })],
+      plugins: [
+        vueSfcPlugin({
+          srcDir: 'src',
+          cwd: root,
+          cache: false,
+          transform: spy,
+        }),
+      ],
     })
 
     expect(spy).toHaveBeenCalled()
@@ -56,7 +63,9 @@ describe('vueSfcPlugin `transform` option', { timeout: 60_000 }, () => {
       entry: ['src/index.ts'],
       outDir: 'dist-default',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: root, cache: false })],
+      plugins: [
+        vueSfcPlugin({ srcDir: 'src', cwd: root, cache: false }),
+      ],
     })).rejects.toThrow('should not be loaded')
   })
 })

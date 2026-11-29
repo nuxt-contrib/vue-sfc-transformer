@@ -50,7 +50,9 @@ async function transpileScript(transform: Transform, code: string, lang: 'ts' | 
     sourcemap: false,
     // Only TypeScript is stripped; JSX stays in the output and is lowered by
     // the consumer's toolchain.
-    ...(lang === 'tsx' ? { jsx: 'preserve' as const } : {}),
+    ...(lang === 'tsx'
+      ? { jsx: 'preserve' as const }
+      : {}),
     // Usage-based elision would drop imports referenced only in the template,
     // which this transform never sees.
     typescript: { onlyRemoveTypeImports: true },
@@ -107,9 +109,13 @@ export async function transformVueSfc(code: string, id: string, options: Transfo
     // `setup.lang` decides; `isTs` only applies when the setup block itself is
     // untagged (a sibling `<script lang="ts">` implies TS for it too).
     const setupIsTs = setup.lang === 'ts' || setup.lang === 'tsx' || (!setup.lang && isTs)
-    const block = setupIsTs ? await preTranspileScriptSetup(sfc.descriptor, id, options.script) : setup
+    const block = setupIsTs
+      ? await preTranspileScriptSetup(sfc.descriptor, id, options.script)
+      : setup
     const content = setupIsTs
-      ? await transpileScript(transform, block.content, setup.lang === 'tsx' ? 'tsx' : 'ts')
+      ? await transpileScript(transform, block.content, setup.lang === 'tsx'
+          ? 'tsx'
+          : 'ts')
       : block.content
     blocks.push({
       type: 'script',
@@ -120,7 +126,9 @@ export async function transformVueSfc(code: string, id: string, options: Transfo
   }
   if (sfc.descriptor.script) {
     const block = sfc.descriptor.script
-    const scriptLang = block.lang === 'ts' || block.lang === 'tsx' ? block.lang : undefined
+    const scriptLang = block.lang === 'ts' || block.lang === 'tsx'
+      ? block.lang
+      : undefined
     const content = scriptLang
       ? await transpileScript(transform, block.content, scriptLang)
       : block.content
@@ -164,7 +172,11 @@ export async function transformVueSfc(code: string, id: string, options: Transfo
 
   const runtime = blocks.map((block) => {
     const attrs = Object.entries(block.attrs)
-      .map(([key, value]) => value === true ? key : value ? `${key}="${escapeSfcAttrValue(value)}"` : undefined)
+      .map(([key, value]) => value === true
+        ? key
+        : value
+          ? `${key}="${escapeSfcAttrValue(value)}"`
+          : undefined)
       .filter(Boolean)
       .join(' ')
     const header = `<${`${block.type} ${attrs}`.trim()}>`

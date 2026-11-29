@@ -559,14 +559,22 @@ const vNode = <div>hello</div>
     await rm(tmpDir, { force: true, recursive: true })
     await mkdir(join(tmpDir, 'src'), { recursive: true })
     await writeFile(join(tmpDir, 'src/index.vue'), src)
-    await mkdist({ declaration: true, loaders: ['js', vueLoader], rootDir: tmpDir })
+    await mkdist({
+      declaration: true,
+      loaders: ['js', vueLoader],
+      rootDir: tmpDir,
+    })
     return await readFile(join(tmpDir, 'dist/index.vue.d.ts'), 'utf-8').catch(() => undefined)
   }
   async function declaration(src: string): Promise<string | undefined> {
     await rm(tmpDir, { force: true, recursive: true })
     await mkdir(join(tmpDir, 'src'), { recursive: true })
     await writeFile(join(tmpDir, 'src/index.vue'), src)
-    await mkdist({ declaration: true, loaders: ['js', vueLoader], rootDir: tmpDir })
+    await mkdist({
+      declaration: true,
+      loaders: ['js', vueLoader],
+      rootDir: tmpDir,
+    })
     return await readFile(join(tmpDir, 'dist/index.d.vue.ts'), 'utf-8').catch(() => undefined)
   }
 })

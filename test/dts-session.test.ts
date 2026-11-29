@@ -52,28 +52,64 @@ describe('reuseSourceFiles', () => {
     const session = createVueDeclarationSession()
     const files = { '/a.ts': 'export const a = 1\n' }
     const first = run(session, files)
-    const compilerOptions = { ...options, lib: ['lib.dom.d.ts'], types: ['node'], strictNullChecks: true, paths: { '#a': ['./a.ts'] } }
+    const compilerOptions = {
+      ...options,
+      lib: ['lib.dom.d.ts'],
+      types: ['node'],
+      strictNullChecks: true,
+      paths: {
+        '#a': ['./a.ts'],
+      },
+    }
     expect(run(session, files, { compilerOptions })['/a.ts']).toBe(first['/a.ts'])
   })
 
   it.each<[string, CompilerOptions]>([
-    ['alwaysStrict', { alwaysStrict: true }],
-    ['module', { module: ts.ModuleKind.Preserve }],
-    ['jsx', { jsx: ts.JsxEmit.ReactJSX }],
-    ['preserveConstEnums', { preserveConstEnums: true }],
-    ['isolatedModules', { isolatedModules: true }],
+    [
+      'alwaysStrict',
+      { alwaysStrict: true },
+    ],
+    [
+      'module',
+      { module: ts.ModuleKind.Preserve },
+    ],
+    [
+      'jsx',
+      { jsx: ts.JsxEmit.ReactJSX },
+    ],
+    [
+      'preserveConstEnums',
+      { preserveConstEnums: true },
+    ],
+    [
+      'isolatedModules',
+      { isolatedModules: true },
+    ],
   ])('does not reuse source files parsed with another `%s`', (_, compilerOptions) => {
     const session = createVueDeclarationSession()
     const files = { '/a.ts': 'export const a = 1\n' }
     const first = run(session, files)
-    expect(run(session, files, { compilerOptions: { ...options, ...compilerOptions } })['/a.ts']).not.toBe(first['/a.ts'])
+    expect(run(session, files, {
+      compilerOptions: {
+        ...options,
+        ...compilerOptions,
+      },
+    })['/a.ts']).not.toBe(first['/a.ts'])
   })
 
   it('reuses declaration files parsed with options that only affect other files', () => {
     const session = createVueDeclarationSession()
     const files = { '/a.d.ts': 'export declare const a: 1\n', '/global.d.ts': 'declare const g: 1\n' }
     const first = run(session, files)
-    const second = run(session, files, { compilerOptions: { ...options, module: ts.ModuleKind.Preserve, moduleDetection: ts.ModuleDetectionKind.Force, alwaysStrict: true, jsx: ts.JsxEmit.ReactJSX } })
+    const second = run(session, files, {
+      compilerOptions: {
+        ...options,
+        module: ts.ModuleKind.Preserve,
+        moduleDetection: ts.ModuleDetectionKind.Force,
+        alwaysStrict: true,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    })
     expect(second['/a.d.ts']).toBe(first['/a.d.ts'])
     expect(second['/global.d.ts']).toBe(first['/global.d.ts'])
   })
@@ -115,7 +151,9 @@ describe('reuseSourceFiles', () => {
     const session = createVueDeclarationSession()
     const files = { '/a.ts': 'export const a = 1\n' }
     const first = run(session, files)
-    expect(run(session, files, { typescript: { ...ts } })['/a.ts']).not.toBe(first['/a.ts'])
+    expect(run(session, files, {
+      typescript: { ...ts },
+    })['/a.ts']).not.toBe(first['/a.ts'])
   })
 
   it('only keeps the source files of the last call', () => {
@@ -133,12 +171,19 @@ describe('reuseSourceFiles', () => {
     const parse = (reuse: SourceFileReuse) => {
       host.getSourceFile = getSourceFile
       const keys = reuse.wrap(host, options)
-      return { keys, sourceFile: host.getSourceFile('/a.ts', ts.ScriptTarget.ESNext) }
+      return {
+        keys,
+        sourceFile: host.getSourceFile('/a.ts', ts.ScriptTarget.ESNext),
+      }
     }
 
     const first = reuseSourceFiles(session, ts)
     const { keys, sourceFile } = parse(first)
-    const program = { program: ts.createProgram([], options), inputs: {} as ProgramInputs, sourceFiles: keys }
+    const program = {
+      program: ts.createProgram([], options),
+      inputs: {} as ProgramInputs,
+      sourceFiles: keys,
+    }
     first.keepProgram('a', program)
     first.commit()
     const second = reuseSourceFiles(session, ts)

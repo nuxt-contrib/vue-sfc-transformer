@@ -27,7 +27,9 @@ export function loadToolchain(rootDir: string, typescript?: typeof TypeScript): 
   let toolchain = toolchains.get(base)?.get(ts)
   if (!toolchain) {
     if (typeof ts.createProgram !== 'function') {
-      const source = typescript ? 'passed in the `typescript` option' : `loaded from ${base}`
+      const source = typescript
+        ? 'passed in the `typescript` option'
+        : `loaded from ${base}`
       throw new Error(`[vue-sfc-transformer] TypeScript ${readTypeScriptVersion(ts)} ${source} has no JavaScript API. Pass the \`typescript\` option or install TypeScript 5 or 6.`)
     }
     toolchain = {
@@ -67,7 +69,9 @@ function resolveVueTsc(rootDir: string): string | undefined {
     const require = createRequire(resolve(rootDir, 'package.json'))
     const packageJson = require.resolve('vue-tsc/package.json')
     const { version } = require(packageJson) as { version: string }
-    return Number.parseInt(version) >= 3 ? packageJson : undefined
+    return Number.parseInt(version) >= 3
+      ? packageJson
+      : undefined
   }
   catch {
     return undefined

@@ -47,7 +47,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       entry: ['src/index.ts'],
       outDir: 'dist-default',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin(pluginOptions)],
+      plugins: [
+        vueSfcPlugin(pluginOptions),
+      ],
     })
     const files = await readdir(join(root, 'dist-default'))
     expect(files).toContain('Hello.vue')
@@ -70,7 +72,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       entry: ['src/index.ts'],
       outDir: 'dist-legacy',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: root, emitLegacyDeclarationAlias: true })],
+      plugins: [
+        vueSfcPlugin({ srcDir: 'src', cwd: root, emitLegacyDeclarationAlias: true }),
+      ],
     })
     const files = await readdir(join(root, 'dist-legacy'))
     expect(files).toContain('Hello.vue')
@@ -111,7 +115,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       entry: ['src/index.ts'],
       outDir: 'dist-cache',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: root })],
+      plugins: [
+        vueSfcPlugin({ srcDir: 'src', cwd: root }),
+      ],
     })
 
     const cached = await readdir(cacheDir)
@@ -126,7 +132,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       entry: ['src/index.ts'],
       outDir: 'dist-custom-cache',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: root, cache })],
+      plugins: [
+        vueSfcPlugin({ srcDir: 'src', cwd: root, cache }),
+      ],
     })
     const files = await readdir(join(root, 'dist-custom-cache'))
     expect(files).toContain('Hello.d.vue.ts')
@@ -141,7 +149,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       entry: ['src/index.ts'],
       outDir: 'dist-no-cache',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: root, cache: false })],
+      plugins: [
+        vueSfcPlugin({ srcDir: 'src', cwd: root, cache: false }),
+      ],
     })
     // Sanity: build still produces declarations.
     const files = await readdir(join(root, 'dist-no-cache'))
@@ -168,7 +178,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       entry: ['src/index.ts'],
       outDir: 'dist',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: badRoot, cache: false })],
+      plugins: [
+        vueSfcPlugin({ srcDir: 'src', cwd: badRoot, cache: false }),
+      ],
     })).rejects.toThrow(/vue-sfc-transformer|parse|Invalid end tag/i)
   })
 
@@ -199,7 +211,14 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       entry: ['src/index.ts'],
       outDir: 'dist',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: tsconfigRoot, tsconfig: 'tsconfig.json', cache: false })],
+      plugins: [
+        vueSfcPlugin({
+          srcDir: 'src',
+          cwd: tsconfigRoot,
+          tsconfig: 'tsconfig.json',
+          cache: false,
+        }),
+      ],
     })
 
     const dts = await readFile(join(tsconfigRoot, 'dist/Button.d.vue.ts'), 'utf8')
@@ -216,7 +235,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       type: 'module',
       exports: { '.': './dist/module.mjs', './runtime/*': './dist/runtime/*' },
     }))
-    await writeFile(join(selfRoot, 'tsconfig.json'), JSON.stringify({ include: ['src'] }))
+    await writeFile(join(selfRoot, 'tsconfig.json'), JSON.stringify({
+      include: ['src'],
+    }))
     await writeFile(join(selfRoot, 'src/module.ts'), `export interface ModuleOptions { size: 'sm' | 'lg' }\n`)
     await writeFile(join(selfRoot, 'src/runtime/index.ts'), 'export const x = 1\n')
     await writeFile(join(selfRoot, 'src/runtime/Sized.vue'), [
@@ -227,17 +248,29 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       '<template><div /></template>',
     ].join('\n'))
 
-    const options: VueSfcPluginOptions = { srcDir: 'src/runtime', cwd: selfRoot, tsconfig: 'tsconfig.json', cache: false }
+    const options: VueSfcPluginOptions = {
+      srcDir: 'src/runtime',
+      cwd: selfRoot,
+      tsconfig: 'tsconfig.json',
+      cache: false,
+    }
     const buildWith = (pluginOptions: VueSfcPluginOptions) => build({
       cwd: selfRoot,
       entry: ['src/runtime/index.ts'],
       outDir: 'dist',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin(pluginOptions)],
+      plugins: [
+        vueSfcPlugin(pluginOptions),
+      ],
     })
 
     await expect(buildWith(options)).rejects.toThrow(`Cannot find module 'my-module'`)
-    await buildWith({ ...options, paths: { 'my-module': ['./src/module.ts'] } })
+    await buildWith({
+      ...options,
+      paths: {
+        'my-module': ['./src/module.ts'],
+      },
+    })
 
     const dts = await readFile(join(selfRoot, 'dist/Sized.d.vue.ts'), 'utf8')
     expect(dts).toContain(`from 'my-module'`)
@@ -265,7 +298,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       entry: ['src/index.ts'],
       outDir: 'dist',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: templateOnlyRoot, cache: false })],
+      plugins: [
+        vueSfcPlugin({ srcDir: 'src', cwd: templateOnlyRoot, cache: false }),
+      ],
     })
 
     const output = await readFile(join(templateOnlyRoot, 'dist/Parent.vue'), 'utf8')
@@ -310,7 +345,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       entry: ['src/index.ts'],
       outDir: 'dist',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: typeOnlyRoot, cache: false })],
+      plugins: [
+        vueSfcPlugin({ srcDir: 'src', cwd: typeOnlyRoot, cache: false }),
+      ],
     })
 
     const output = await readFile(join(typeOnlyRoot, 'dist/TypeOnly.vue'), 'utf8')
@@ -350,7 +387,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       entry: ['src/entry.ts'],
       outDir: 'dist-attr-escape',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: root, cache: false })],
+      plugins: [
+        vueSfcPlugin({ srcDir: 'src', cwd: root, cache: false }),
+      ],
     })
 
     const output = await readFile(join(root, 'dist-attr-escape/Quoted.vue'), 'utf8')
@@ -377,7 +416,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       entry: ['src/entry.ts'],
       outDir: 'dist-attr-ampersand-escape',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: root, cache: false })],
+      plugins: [
+        vueSfcPlugin({ srcDir: 'src', cwd: root, cache: false }),
+      ],
     })
 
     const output = await readFile(join(root, 'dist-attr-ampersand-escape/Ampersand.vue'), 'utf8')
@@ -399,7 +440,13 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       entry: ['src/index.ts'],
       outDir: 'dist-mts',
       logLevel: 'silent',
-      plugins: [vueSfcPlugin({ srcDir: 'src', cwd: root, preserveSideEffectImports: [/augment/] })],
+      plugins: [
+        vueSfcPlugin({
+          srcDir: 'src',
+          cwd: root,
+          preserveSideEffectImports: [/augment/],
+        }),
+      ],
     })
 
     const output = await readFile(join(root, 'dist-mts/index.mjs'), 'utf8')
@@ -415,7 +462,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
     beforeAll(async () => {
       await rm(diagnosticsRoot, { force: true, recursive: true })
       const fixture: Record<string, string> = {
-        'tsconfig.json': JSON.stringify({ include: ['src'] }),
+        'tsconfig.json': JSON.stringify({
+          include: ['src'],
+        }),
         'src/index.ts': 'export const x = 1\n',
         'src/semantic/Semantic.vue': `<script setup lang="ts">\nconst n: number = 'one'\ndefineProps<{ msg: string }>()\n</script>\n<template><div>{{ n }}</div></template>\n`,
         'src/portability/Exposed.vue': `<script setup lang="ts">\nimport { make } from 'dep'\ndefineExpose({ inner: make() })\n</script>\n<template><div /></template>\n`,
@@ -436,10 +485,26 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
         cwd: diagnosticsRoot,
         input: join(diagnosticsRoot, 'src/index.ts'),
         onwarn: warning => warnings.push(warning.message),
-        plugins: [vueSfcPlugin({ srcDir, cwd: diagnosticsRoot, tsconfig: 'tsconfig.json', cache: false, declarationDiagnostics })],
+        plugins: [
+          vueSfcPlugin({
+            srcDir,
+            cwd: diagnosticsRoot,
+            tsconfig: 'tsconfig.json',
+            cache: false,
+            declarationDiagnostics,
+          }),
+        ],
       })
       const { output } = await build.generate({})
-      return { files: Object.fromEntries(output.map(file => [file.fileName, file.type === 'asset' ? String(file.source) : file.code])), warnings }
+      return {
+        files: Object.fromEntries(output.map(file => [
+          file.fileName,
+          file.type === 'asset'
+            ? String(file.source)
+            : file.code,
+        ])),
+        warnings,
+      }
     }
 
     it('fails on any error in the emitted SFCs by default', async () => {
@@ -449,7 +514,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
 
     it('warns on errors that do not affect declarations with `emit`', async () => {
       const { files, warnings } = await bundle('src/semantic', 'emit')
-      expect(warnings).toEqual([expect.stringContaining(`src/semantic/Semantic.vue(2,7): error TS2322: Type 'string' is not assignable to type 'number'.`)])
+      expect(warnings).toEqual([
+        expect.stringContaining(`src/semantic/Semantic.vue(2,7): error TS2322: Type 'string' is not assignable to type 'number'.`),
+      ])
       expect(files['Semantic.vue']).toContain('const n = "one"')
       expect(files['Semantic.d.vue.ts']).toContain('msg: string')
     })
@@ -478,7 +545,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
         fixedExtension: true,
         outDir: 'dist',
         logLevel: 'silent',
-        plugins: [vueSfcPlugin({ srcDir: 'src/runtime', cwd: sfcOnlyRoot, cache: false })],
+        plugins: [
+          vueSfcPlugin({ srcDir: 'src/runtime', cwd: sfcOnlyRoot, cache: false }),
+        ],
       })
 
       const files = await readdir(join(sfcOnlyRoot, 'dist'), { recursive: true })
@@ -502,7 +571,9 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
         fixedExtension: true,
         outDir: 'dist-mixed',
         logLevel: 'silent',
-        plugins: [vueSfcPlugin({ srcDir: 'src/runtime', cwd: sfcOnlyRoot, cache: false })],
+        plugins: [
+          vueSfcPlugin({ srcDir: 'src/runtime', cwd: sfcOnlyRoot, cache: false }),
+        ],
       })
 
       const files = await readdir(join(sfcOnlyRoot, 'dist-mixed'), { recursive: true })
@@ -574,7 +645,14 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
         entry: ['src/index.ts'],
         outDir: 'dist',
         logLevel: 'silent',
-        plugins: [vueSfcPlugin({ srcDir: 'src', cwd: jsxRoot, tsconfig: 'tsconfig.json', cache: false })],
+        plugins: [
+          vueSfcPlugin({
+            srcDir: 'src',
+            cwd: jsxRoot,
+            tsconfig: 'tsconfig.json',
+            cache: false,
+          }),
+        ],
       })
 
       const dts = await readFile(join(jsxRoot, 'dist/Component.d.vue.ts'), 'utf8')

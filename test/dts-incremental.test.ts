@@ -16,13 +16,33 @@ const SERVER = 6
 
 function fixture(): Record<string, string> {
   const files: Record<string, string> = {
-    'tsconfig.json': JSON.stringify({ files: [], references: [{ path: './tsconfig.app.json' }, { path: './tsconfig.server.json' }] }),
+    'tsconfig.json': JSON.stringify({
+      files: [],
+      references: [
+        { path: './tsconfig.app.json' },
+        { path: './tsconfig.server.json' },
+      ],
+    }),
     'tsconfig.app.json': JSON.stringify({
-      compilerOptions: { module: 'preserve', moduleDetection: 'force', lib: ['esnext', 'dom'], paths: { '#shared': ['./shared/index.ts'] } },
+      compilerOptions: {
+        module: 'preserve',
+        moduleDetection: 'force',
+        lib: ['esnext', 'dom'],
+        paths: {
+          '#shared': ['./shared/index.ts'],
+        },
+      },
       include: ['app', 'shared', 'types'],
     }),
     'tsconfig.server.json': JSON.stringify({
-      compilerOptions: { module: 'esnext', moduleResolution: 'bundler', lib: ['esnext'], paths: { '#shared': ['./shared/index.ts'] } },
+      compilerOptions: {
+        module: 'esnext',
+        moduleResolution: 'bundler',
+        lib: ['esnext'],
+        paths: {
+          '#shared': ['./shared/index.ts'],
+        },
+      },
       include: ['server', 'shared'],
     }),
     'types/globals.d.ts': `declare global {\n  interface AppInfo { name: string }\n  const useGlobalThing: typeof import('../app/composables/useThing0')['useThing0']\n}\nexport {}\n`,
@@ -31,16 +51,24 @@ function fixture(): Record<string, string> {
     'vendor/scale/index.ts': `export const scale = 1 as const\n`,
   }
   for (let i = 0; i < COMPONENTS; i++) {
-    const child = i > 0 ? `Comp${i - 1}` : undefined
+    const child = i > 0
+      ? `Comp${i - 1}`
+      : undefined
     files[`app/components/Comp${i}.vue`] = [
       '<script setup lang="ts">',
       `import type { Item } from '#shared'`,
-      ...child ? [`import ${child} from './${child}.vue'`] : [],
+      ...child
+        ? [`import ${child} from './${child}.vue'`]
+        : [],
       `const props = defineProps<{ item: Item, label${i}?: string }>()`,
       `const emit = defineEmits<{ select: [id: string] }>()`,
-      `defineExpose({ size: (): Item['size'] => props.item.size${i === COMPONENTS - 1 ? ', thing: () => useGlobalThing(props.item, { name: props.item.id })' : ''} })`,
+      `defineExpose({ size: (): Item['size'] => props.item.size${i === COMPONENTS - 1
+        ? ', thing: () => useGlobalThing(props.item, { name: props.item.id })'
+        : ''} })`,
       '</script>',
-      `<template><button @click="emit('select', props.item.id)">${child ? `<${child} :item="props.item" />` : '{{ props.item.id }}'}</button></template>`,
+      `<template><button @click="emit('select', props.item.id)">${child
+        ? `<${child} :item="props.item" />`
+        : '{{ props.item.id }}'}</button></template>`,
     ].join('\n')
   }
   for (let i = 0; i < COMPOSABLES; i++) {
@@ -51,7 +79,9 @@ function fixture(): Record<string, string> {
       `export function useThing${i}(item: Item, info: AppInfo) {`,
       `  return { item, size: item.size, name: computed(() => info.name), scale, component: Comp${i * 2} }`,
       '}',
-      ...i === 1 ? [`export const broken: number = 'not a number'`] : [],
+      ...i === 1
+        ? [`export const broken: number = 'not a number'`]
+        : [],
     ].join('\n')
   }
   files['app/composables/index.ts'] = Array.from({ length: COMPOSABLES }, (_, i) => `export * from './useThing${i}'`).join('\n')
@@ -63,9 +93,13 @@ function fixture(): Record<string, string> {
   for (let i = 0; i < SERVER; i++) {
     files[`server/utils/util${i}.ts`] = [
       `import type { Item, Size } from '#shared'`,
-      ...i > 0 ? [`import { util${i - 1} } from './util${i - 1}'`] : [],
+      ...i > 0
+        ? [`import { util${i - 1} } from './util${i - 1}'`]
+        : [],
       `export function util${i}(item: Item): { size: Size, depth: number } {`,
-      `  return { size: item.size, depth: ${i > 0 ? `util${i - 1}(item).depth + 1` : '0'} }`,
+      `  return { size: item.size, depth: ${i > 0
+        ? `util${i - 1}(item).depth + 1`
+        : '0'} }`,
       '}',
     ].join('\n')
   }
@@ -103,7 +137,10 @@ describe('emitVueDeclarations (incremental cache)', () => {
   function sources(): VueDeclarationSource[] {
     return Object.entries(files)
       .filter(([path]) => !path.endsWith('.json') && !path.startsWith('types/') && !path.startsWith('vendor/'))
-      .map(([path, source]) => ({ id: join(dir, path), source }))
+      .map(([path, source]) => ({
+        id: join(dir, path),
+        source,
+      }))
       .concat(declarations)
   }
 
@@ -139,7 +176,11 @@ describe('emitVueDeclarations (incremental cache)', () => {
       performance.disable()
     }
     expect(result).toEqual(uncached)
-    expect([...result.files.keys()]).toEqual([...uncached.files.keys()])
+    expect([
+      ...result.files.keys(),
+    ]).toEqual([
+      ...uncached.files.keys(),
+    ])
     return writes
   }
 
@@ -196,7 +237,10 @@ describe('emitVueDeclarations (incremental cache)', () => {
     const source = `declare global {\n  interface AppInfo { version: number }\n}\nexport {}\n`
     await mkdir(join(dir, 'extra'), { recursive: true })
     await writeFile(join(dir, 'extra/info.d.ts'), source)
-    declarations.push({ id: join(dir, 'extra/info.d.ts'), source })
+    declarations.push({
+      id: join(dir, 'extra/info.d.ts'),
+      source,
+    })
     expect(await expectSameAsUncached()).toBeGreaterThan(0)
     declarations.length = 0
     expect(await expectSameAsUncached()).toBeGreaterThan(0)

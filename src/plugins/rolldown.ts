@@ -164,7 +164,10 @@ export function vueSfcPlugin(pluginOptions: VueSfcPluginOptions): Plugin {
       }))
 
       const { files: declarations, diagnostics } = await emitVueDeclarations(
-        files.map(id => ({ id, source: rawSources.get(id)! })),
+        files.map(id => ({
+          id,
+          source: rawSources.get(id)!,
+        })),
         {
           cwd,
           tsconfig: pluginOptions.tsconfig,
@@ -176,7 +179,9 @@ export function vueSfcPlugin(pluginOptions: VueSfcPluginOptions): Plugin {
       )
 
       const errors = diagnostics.filter(diagnostic => diagnostic.category === 'error')
-      const fatal = pluginOptions.declarationDiagnostics === 'emit' ? errors.filter(isDeclarationEmitDiagnostic) : errors
+      const fatal = pluginOptions.declarationDiagnostics === 'emit'
+        ? errors.filter(isDeclarationEmitDiagnostic)
+        : errors
       if (fatal.length) {
         this.error(`[vue-sfc-transformer] failed to emit Vue declarations:\n${
           fatal.map(diagnostic => formatDeclarationDiagnostic(diagnostic, cwd)).join('\n')}`)
@@ -189,10 +194,18 @@ export function vueSfcPlugin(pluginOptions: VueSfcPluginOptions): Plugin {
         if (!declarations.has(file.replace(/\.vue$/, '.d.vue.ts'))) {
           this.error({ message: `[vue-sfc-transformer] vue-tsc did not emit a declaration for ${file}`, id: file })
         }
-        this.emitFile({ type: 'asset', fileName: relative(srcDir, file), source: runtimeByFile.get(file)! })
+        this.emitFile({
+          type: 'asset',
+          fileName: relative(srcDir, file),
+          source: runtimeByFile.get(file)!,
+        })
       }
       for (const [fileName, source] of declarations) {
-        this.emitFile({ type: 'asset', fileName: relative(srcDir, fileName), source })
+        this.emitFile({
+          type: 'asset',
+          fileName: relative(srcDir, fileName),
+          source,
+        })
       }
     },
     load: {

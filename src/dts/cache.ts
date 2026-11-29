@@ -58,7 +58,9 @@ export interface DtsCacheManifest {
 export const CACHE_ENTRY_FORMAT = '2'
 
 export function hashText(text: string | undefined): string {
-  return text === undefined ? '' : createHash('sha256').update(text).digest('hex')
+  return text === undefined
+    ? ''
+    : createHash('sha256').update(text).digest('hex')
 }
 
 export function parseCacheEntry(value: string): DtsCacheEntry | undefined {

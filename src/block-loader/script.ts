@@ -23,7 +23,10 @@ export const scriptLoader: BlockLoader = async (block, { isTs, isJsx, loadFile }
   return {
     type: block.type,
     attrs: isJsx
-      ? { ...toOmit(block.attrs, ['lang', 'generic']), lang: 'jsx' }
+      ? {
+          ...toOmit(block.attrs, ['lang', 'generic']),
+          lang: 'jsx',
+        }
       : toOmit(block.attrs, ['lang', 'generic']),
     content: output.content,
   }

@@ -31,10 +31,16 @@ describe('getAutoCacheVersion', () => {
 
   it('changes with the compiler options of the tsconfig', async () => {
     const tsconfig = join(dir, 'tsconfig.json')
-    await writeFile(tsconfig, JSON.stringify({ compilerOptions: { strict: true }, files: [] }))
+    await writeFile(tsconfig, JSON.stringify({
+      compilerOptions: { strict: true },
+      files: [],
+    }))
     const strict = getAutoCacheVersion({ rootDir: dir, tsconfig })
     clearAutoCacheVersionMemo()
-    await writeFile(tsconfig, JSON.stringify({ compilerOptions: { strict: false }, files: [] }))
+    await writeFile(tsconfig, JSON.stringify({
+      compilerOptions: { strict: false },
+      files: [],
+    }))
     const loose = getAutoCacheVersion({ rootDir: dir, tsconfig })
     expect(strict).toMatch(/compilerOptions=[a-f0-9]+/)
     expect(strict).not.toBe(loose)
@@ -46,13 +52,29 @@ describe('getAutoCacheVersion', () => {
     const none = getAutoCacheVersion({ rootDir: dir, tsconfig })
     clearAutoCacheVersionMemo()
     await writeFile(join(dir, 'ambient.d.ts'), 'declare const ambient: 1\n')
-    await writeFile(tsconfig, JSON.stringify({ files: ['ambient.d.ts'] }))
+    await writeFile(tsconfig, JSON.stringify({
+      files: ['ambient.d.ts'],
+    }))
     expect(getAutoCacheVersion({ rootDir: dir, tsconfig })).not.toBe(none)
   })
 
   it('changes with `paths`', () => {
-    const a = getAutoCacheVersion({ rootDir: dir, paths: { 'my-module': [join(dir, 'a.ts')] } })
-    const b = getAutoCacheVersion({ rootDir: dir, paths: { 'my-module': [join(dir, 'b.ts')] } })
+    const a = getAutoCacheVersion({
+      rootDir: dir,
+      paths: {
+        'my-module': [
+          join(dir, 'a.ts'),
+        ],
+      },
+    })
+    const b = getAutoCacheVersion({
+      rootDir: dir,
+      paths: {
+        'my-module': [
+          join(dir, 'b.ts'),
+        ],
+      },
+    })
     expect(a).not.toBe(b)
   })
 
@@ -63,7 +85,10 @@ describe('getAutoCacheVersion', () => {
   })
 
   it('uses and memoises the given `typescript` module', () => {
-    const typescript = { ...loadToolchain(dir).ts, version: '5.9.0-custom' }
+    const typescript = {
+      ...loadToolchain(dir).ts,
+      version: '5.9.0-custom',
+    }
     const without = getAutoCacheVersion({ rootDir: dir })
     const withModule = getAutoCacheVersion({ rootDir: dir, typescript })
     expect(withModule).toContain('typescript=5.9.0-custom')

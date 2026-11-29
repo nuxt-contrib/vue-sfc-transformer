@@ -77,7 +77,10 @@ function handleNode(
       return
     }
     case NodeTypes.ELEMENT: {
-      const nodes = [...node.children, ...node.props]
+      const nodes = [
+        ...node.children,
+        ...node.props,
+      ]
       for (const child of nodes) {
         search(child)
       }
@@ -170,7 +173,9 @@ export async function transpileVueTemplate(
       item.loc.end.offset - offset,
     )
     if (sourceQuote !== null) {
-      const search = sourceQuote === `"` ? `'` : `"`
+      const search = sourceQuote === `"`
+        ? `'`
+        : `"`
       item.replacement = replaceQuote(
         item.replacement,
         search,
@@ -361,13 +366,19 @@ async function transformJsSnippets(expressions: Expression[], transform: (code: 
       continue
     }
 
-    transformMap.set(res.key, { id, nodes: [expression], handler: res.handler })
+    transformMap.set(res.key, {
+      id,
+      nodes: [expression],
+      handler: res.handler,
+    })
     id += 1
   }
 
   const resultMap = new Map<Expression, string>()
 
-  const orders = [...transformMap.values()]
+  const orders = [
+    ...transformMap.values(),
+  ]
   const batch = orders.filter(({ handler }) => !handler.standalone)
   const standalone = orders.filter(({ handler }) => handler.standalone)
 
@@ -386,7 +397,9 @@ async function transformJsSnippets(expressions: Expression[], transform: (code: 
       const batchInput = items
         .map(({ id, nodes, handler }) => {
           const prepared = handler.prepare(nodes[0], id)
-          return scoped ? `{\n${prepared}\n}` : prepared
+          return scoped
+            ? `{\n${prepared}\n}`
+            : prepared
         })
         .join(batchInputSplitter)
 
