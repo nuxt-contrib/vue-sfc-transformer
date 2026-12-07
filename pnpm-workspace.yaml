@@ -15,7 +15,7 @@ packages:
   - playground
 
 overrides:
-  '@vue/compiler-core': 3.5.46
+  '@vue/compiler-core': 3.5.47
   vue-sfc-transformer: 'workspace:*'
 
 allowBuilds:
@@ -26,13 +26,13 @@ allowBuilds:
 catalogs:
   dev:
     '@antfu/eslint-config': 10.0.0
-    '@babel/types': 7.29.15
+    '@babel/types': 7.29.17
     '@types/node': 26.6.11
     '@vitest/coverage-v8': 5.1.2
-    '@volar/typescript': 2.4.31
-    '@vue/compiler-dom': 3.5.46
-    '@vue/compiler-sfc': 3.5.46
-    '@vue/language-core': 3.3.14
+    '@volar/typescript': 2.4.32
+    '@vue/compiler-dom': 3.5.47
+    '@vue/compiler-sfc': 3.5.47
+    '@vue/language-core': 3.4.0
     eslint: 10.16.0
     exsolve: 1.2.0
     installed-check: 11.0.0
@@ -40,14 +40,14 @@ catalogs:
     lint-staged: 17.6.3
     mkdist: 2.4.1
     pkg-pr-new: 0.0.95
-    rolldown: 1.3.4
+    rolldown: 1.4.0
     simple-git-hooks: 2.14.0
-    tsdown: 0.23.7
+    tsdown: 0.23.8
     typescript: 6.0.3
     vitest: 5.1.2
-    vue-tsc: 3.3.14
+    vue-tsc: 3.4.0
   peer:
-    '@vue/compiler-core': 3.5.46
+    '@vue/compiler-core': 3.5.47
     esbuild: 0.28.2
     vue: 3.5.47
   prod:
