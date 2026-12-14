@@ -135,6 +135,12 @@ For projects that are type-checked separately, `declarationDiagnostics: 'emit'` 
 vueSfcPlugin({ srcDir: 'src/runtime', tsconfig: 'tsconfig.json', declarationDiagnostics: 'emit' })
 ```
 
+Pass `outputExtension: '.mjs'` (or `'.cjs'`) when the build emits fixed-extension JS and declaration files (`.mjs` / `.d.mts` or `.cjs` / `.d.cts`, as with tsdown's default `fixedExtension: true`). It defaults to `'.js'` and sets the extension used by `preserveSideEffectImports`, `emitLegacyDeclarationAlias`, and relative TypeScript specifiers inside emitted `.d.vue.ts` declarations so TypeScript resolves them to the sibling `.d.mts` / `.d.cts` files.
+
+```ts
+vueSfcPlugin({ srcDir: 'src/runtime', outputExtension: '.mjs' })
+```
+
 `paths` adds `compilerOptions.paths` entries (relative to `cwd`) on top of the tsconfig's, for example to resolve the package's own name to its sources while `dist` doesn't exist yet:
 
 ```ts

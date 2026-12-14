@@ -1,7 +1,9 @@
 import type { Plugin } from 'rolldown'
+import type TypeScript from 'typescript'
 import type { DtsCache } from '../dts/cache'
 import type { Transform, TransformVueSfcScriptOptions } from '../transform'
 
+import { statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import process from 'node:process'
 
@@ -9,8 +11,9 @@ import { glob } from 'tinyglobby'
 
 import { formatDeclarationDiagnostic, isDeclarationEmitDiagnostic } from '../dts/diagnostics'
 import { emitVueDeclarations } from '../dts/emit'
+import { loadToolchain } from '../dts/toolchain'
 import { transformVueSfc } from '../transform'
-import { isAbsolute, relative, resolve } from '../utils/path'
+import { dirname, isAbsolute, join, relative, resolve } from '../utils/path'
 
 export interface VueSfcPluginOptions {
   // Source directory containing `.vue` files, relative to `cwd`. Also used
@@ -38,12 +41,14 @@ export interface VueSfcPluginOptions {
   // package's own name to its sources, e.g.
   // `{ 'my-module': ['./src/module.ts'], 'my-module/*': ['./src/*'] }`.
   paths?: Record<string, string[]>
-  // Imports matching any of these RegExps are kept as external relative .js
-  // imports (with their `.ts` extension swapped for `.js`) rather than being
-  // bundled. Useful for type-augmentation side-effect modules that look
-  // empty to rolldown and would otherwise be tree-shaken out.
+  // Imports matching any of these RegExps are kept as external relative
+  // imports (with their extension swapped for `outputExtension`, default
+  // `'.js'`) rather than being bundled. Useful for type-augmentation
+  // side-effect modules that look empty to rolldown and would otherwise be
+  // tree-shaken out.
   preserveSideEffectImports?: RegExp[]
-  // Also emit `<name>.vue.d.ts` alongside `<name>.d.vue.ts`. `vue-tsc` /
+  // Also emit `<name>.vue.d.ts` (or `.vue.d.mts` / `.vue.d.cts` to match
+  // `outputExtension`) alongside `<name>.d.vue.ts`. `vue-tsc` /
   // `@vue/language-core` / `@volar/typescript` resolve `.d.vue.ts` for
   // `import './Foo.vue'`; the `.vue.d.ts` form is only picked up by plain
   // `tsc` with `allowJs` (treating `Foo.vue` as `Foo.vue.js`). Off by
@@ -52,10 +57,17 @@ export interface VueSfcPluginOptions {
   //
   // Also changes how `.vue` imports from *other emitted declaration files*
   // are rewritten: with this on, `import './Foo.vue'` in an emitted `.d.ts`
-  // becomes `import './Foo.vue.js'`, pointing dts bundlers (and plain
-  // `tsc`) at the `Foo.vue.d.ts` alias instead of a bare `.vue` specifier
-  // that resolves to the runtime SFC.
+  // becomes `import './Foo.vue.js'` (using `outputExtension`), pointing dts
+  // bundlers (and plain `tsc`) at the legacy alias instead of a bare `.vue`
+  // specifier that resolves to the runtime SFC.
   emitLegacyDeclarationAlias?: boolean
+  // JS file extension of the build output (`'.js'`, `'.mjs'`, or `'.cjs'`).
+  // Controls the extension used for `preserveSideEffectImports`,
+  // `emitLegacyDeclarationAlias` (both the emitted alias file and `.vue`
+  // specifiers rewritten from declaration files), and relative TS module
+  // specifiers rewritten inside emitted `.d.vue.ts` declarations so
+  // TypeScript resolves them to `.d.mts` / `.d.cts`. Defaults to `'.js'`.
+  outputExtension?: '.js' | '.mjs' | '.cjs'
   // `transform` from `rolldown/utils`, used to strip TypeScript from script
   // blocks and template expressions. Pass the one from the rolldown running
   // the build so that only one copy of rolldown is loaded. Defaults to the
@@ -73,6 +85,124 @@ export interface VueSfcPluginOptions {
 }
 
 const EMPTY_ENTRY_ID = '\0vue-sfc-transformer:empty-entry'
+
+const TS_SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts']
+const EXISTING_EXTENSION_RE = /\.(?:[cm]?[jt]sx?|vue)$/i
+
+function declarationExtensionFor(outputExtension: '.js' | '.mjs' | '.cjs'): string {
+  if (outputExtension === '.mjs') {
+    return '.d.mts'
+  }
+  if (outputExtension === '.cjs') {
+    return '.d.cts'
+  }
+  return '.d.ts'
+}
+
+function resolveRelativeSpecifierSuffix(
+  specifier: string,
+  fromDir: string,
+  srcDir: string,
+  outputExtension: string,
+  isFile: (path: string) => boolean,
+  rewriteVueSpecifiers: boolean,
+): string | undefined {
+  if (!/^\.\.?(?:\/|$)/.test(specifier) || /[?#]/.test(specifier)) {
+    return undefined
+  }
+
+  const target = resolve(fromDir, specifier)
+  const srcPrefix = srcDir.endsWith('/')
+    ? srcDir
+    : `${srcDir}/`
+  if (target !== srcDir && !target.startsWith(srcPrefix)) {
+    return undefined
+  }
+
+  if (rewriteVueSpecifiers && /\.vue$/i.test(specifier) && isFile(target)) {
+    return outputExtension
+  }
+  if (EXISTING_EXTENSION_RE.test(specifier)) {
+    return undefined
+  }
+
+  const isDirOnly = specifier === '.' || specifier === '..' || specifier.endsWith('/')
+  if (!isDirOnly) {
+    if (isFile(target)) {
+      return undefined
+    }
+    if (!target.endsWith('.d') && TS_SOURCE_EXTENSIONS.some(ext => isFile(`${target}${ext}`))) {
+      return outputExtension
+    }
+  }
+
+  if (TS_SOURCE_EXTENSIONS.some(ext => isFile(join(target, `index${ext}`)))) {
+    return specifier.endsWith('/')
+      ? `index${outputExtension}`
+      : `/index${outputExtension}`
+  }
+
+  return undefined
+}
+
+function rewriteDeclarationSpecifiers(
+  ts: typeof TypeScript,
+  source: string,
+  fileName: string,
+  srcDir: string,
+  outputExtension: string,
+  isFileCache: Map<string, boolean>,
+  rewriteVueSpecifiers: boolean,
+): string {
+  const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)
+  const fromDir = dirname(fileName)
+  const isFile = (path: string): boolean => {
+    let cached = isFileCache.get(path)
+    if (cached === undefined) {
+      cached = statSync(path, { throwIfNoEntry: false })?.isFile() ?? false
+      isFileCache.set(path, cached)
+    }
+    return cached
+  }
+
+  const insertions: Array<{ pos: number, suffix: string }> = []
+  const checkLiteral = (literal: TypeScript.StringLiteral): void => {
+    const suffix = resolveRelativeSpecifierSuffix(literal.text, fromDir, srcDir, outputExtension, isFile, rewriteVueSpecifiers)
+    if (suffix) {
+      insertions.push({ pos: literal.getEnd() - 1, suffix })
+    }
+  }
+
+  const visit = (node: TypeScript.Node): void => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+      checkLiteral(node.moduleSpecifier)
+    }
+    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
+      checkLiteral(node.argument.literal)
+    }
+    else if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name)) {
+      checkLiteral(node.name)
+    }
+    else if (ts.isExternalModuleReference(node) && ts.isStringLiteral(node.expression)) {
+      checkLiteral(node.expression)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+
+  if (insertions.length === 0) {
+    return source
+  }
+
+  insertions.sort((a, b) => a.pos - b.pos)
+  let out = ''
+  let cursor = 0
+  for (const { pos, suffix } of insertions) {
+    out += source.slice(cursor, pos) + suffix
+    cursor = pos
+  }
+  return out + source.slice(cursor)
+}
 
 /**
  * An entry for builds whose source tree may contain no script files, only
@@ -106,6 +236,8 @@ export function vueSfcPlugin(pluginOptions: VueSfcPluginOptions): Plugin {
   const cwd = pluginOptions.cwd ?? process.cwd()
   const srcDir = resolve(cwd, pluginOptions.srcDir)
   const preserveSideEffectImports = pluginOptions.preserveSideEffectImports ?? []
+  const outputExtension = pluginOptions.outputExtension ?? '.js'
+  const dtsExtension = declarationExtensionFor(outputExtension)
 
   return {
     name: 'vue-sfc-transformer:vue-sfc',
@@ -115,7 +247,7 @@ export function vueSfcPlugin(pluginOptions: VueSfcPluginOptions): Plugin {
       }
       if (/\.vue(?:\?|$)/.test(id)) {
         if (pluginOptions.emitLegacyDeclarationAlias && importer && /\.d\.[cm]?ts$/.test(importer)) {
-          return { id: `${id}.js`, external: 'relative' }
+          return { id: `${id}${outputExtension}`, external: 'relative' }
         }
         return { id, external: true }
       }
@@ -126,7 +258,7 @@ export function vueSfcPlugin(pluginOptions: VueSfcPluginOptions): Plugin {
       // we externalise it and rely on the sibling unbundle entry to emit it
       // at the matching path.
       if (importer && !resolveOptions.isEntry && preserveSideEffectImports.some(re => re.test(id))) {
-        const idWithExt = `${id.replace(/\.[cm]?[tj]sx?$/, '')}.js`
+        const idWithExt = `${id.replace(/\.[cm]?[tj]sx?$/, '')}${outputExtension}`
         return { id: idWithExt, external: 'relative' }
       }
       if (!importer || resolveOptions.isEntry) {
@@ -200,11 +332,22 @@ export function vueSfcPlugin(pluginOptions: VueSfcPluginOptions): Plugin {
           source: runtimeByFile.get(file)!,
         })
       }
+      const ts = outputExtension !== '.js'
+        ? loadToolchain(cwd).ts
+        : undefined
+      const isFileCache = new Map<string, boolean>()
       for (const [fileName, source] of declarations) {
+        const isLegacyAlias = fileName.endsWith('.vue.d.ts')
+        const emittedName = outputExtension !== '.js' && isLegacyAlias
+          ? `${fileName.slice(0, -'.d.ts'.length)}${dtsExtension}`
+          : fileName
+        const emittedSource = ts
+          ? rewriteDeclarationSpecifiers(ts, source, fileName, srcDir, outputExtension, isFileCache, isLegacyAlias)
+          : source
         this.emitFile({
           type: 'asset',
-          fileName: relative(srcDir, fileName),
-          source,
+          fileName: relative(srcDir, emittedName),
+          source: emittedSource,
         })
       }
     },

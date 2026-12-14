@@ -1,11 +1,13 @@
 import type { Plugin } from 'rolldown'
 import type { DtsCache, VueSfcPluginOptions } from '../src/rolldown'
 
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { rolldown } from 'rolldown'
 import { build } from 'tsdown'
+import ts from 'typescript'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { parse } from 'vue/compiler-sfc'
 
@@ -662,5 +664,308 @@ describe('vueSfcPlugin (end-to-end build)', { timeout: 60_000 }, () => {
       }
       return await readFile(join(jsxRoot, 'dist/Component.vue'), 'utf8')
     }
+  })
+
+  describe('outputExtension', () => {
+    let extRoot: string
+
+    beforeAll(async () => {
+      extRoot = await mkdtemp(join(tmpdir(), 'vue-sfc-output-extension-'))
+      await symlink(fileURLToPath(new URL('../node_modules', import.meta.url)), join(extRoot, 'node_modules'))
+      const fixture: Record<string, string> = {
+        'package.json': JSON.stringify({ type: 'module' }),
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: {
+            module: 'ESNext',
+            moduleResolution: 'Bundler',
+            paths: {
+              '#app/*': ['./src/*'],
+            },
+          },
+          include: ['src', 'shared'],
+        }),
+        'shared/external.ts': 'export interface ExternalType { external: true }\n',
+        'src/index.ts': [
+          `import './types/augments'`,
+          `export { default as ErrorBoundary } from './components/ErrorBoundary.vue'`,
+        ].join('\n'),
+        'src/types/augments.ts': [
+          'declare global {',
+          '  interface Window { __vueSfcTest?: boolean }',
+          '}',
+          'export {}',
+        ].join('\n'),
+        'src/composables/error.ts': [
+          'export interface NuxtError { statusCode: number, message: string }',
+          'export function createError(message: string): NuxtError { return { statusCode: 500, message } }',
+        ].join('\n'),
+        'src/composables/index.ts': 'export interface ComposableIndex { ok: boolean }\n',
+        'src/composables/inferred.ts': [
+          'export interface InferredPayload { count: number }',
+          'export function makePayload(): InferredPayload { return { count: 1 } }',
+        ].join('\n'),
+        'src/composables/ambient.d.ts': 'export interface AmbientOnly { ambient: true }\n',
+        'src/utils/format.client.ts': `export interface ClientFormat { kind: 'client' }\n`,
+        'src/components/Child.vue': '<script setup lang="ts">\ndefineProps<{ label?: string }>()\n</script>\n<template><span /></template>\n',
+        'src/components/ErrorBoundary.vue': [
+          '<script setup lang="ts">',
+          `import type { Ref } from 'vue'`,
+          `import type { NuxtError } from '../composables/error'`,
+          `import type { NuxtError as ExplicitError } from '../composables/error.js'`,
+          `import type { ComposableIndex } from '../composables'`,
+          `import type { AmbientOnly } from '../composables/ambient'`,
+          `import type { ClientFormat } from '../utils/format.client'`,
+          `import type { NuxtError as AliasedError } from '#app/composables/error'`,
+          `import type { ExternalType } from '../../shared/external'`,
+          `import { createError } from '../composables/error'`,
+          `import { makePayload } from '../composables/inferred'`,
+          `import Child from './Child.vue'`,
+          '',
+          'defineProps<{',
+          '  error?: NuxtError',
+          '  explicit?: ExplicitError',
+          '  index?: ComposableIndex',
+          '  ambient?: AmbientOnly',
+          '  format?: ClientFormat',
+          '  aliased?: AliasedError',
+          '  external?: ExternalType',
+          '  child?: typeof Child',
+          '  flag?: Ref<boolean>',
+          '}>()',
+          `defineExpose({ make: () => createError('boom'), payload: makePayload() })`,
+          '</script>',
+          '<template><Child /></template>',
+        ].join('\n'),
+      }
+      for (const [path, contents] of Object.entries(fixture)) {
+        await mkdir(dirname(join(extRoot, path)), { recursive: true })
+        await writeFile(join(extRoot, path), contents)
+      }
+    })
+
+    afterAll(async () => {
+      if (extRoot) {
+        await rm(extRoot, { force: true, recursive: true })
+      }
+    })
+
+    it('rewrites side-effect imports and `.d.vue.ts` relative TS specifiers to `.mjs`', async () => {
+      await build({
+        config: false,
+        cwd: extRoot,
+        entry: ['src/**/*.ts'],
+        root: 'src',
+        unbundle: true,
+        dts: true,
+        fixedExtension: true,
+        outDir: 'dist-mjs',
+        logLevel: 'silent',
+        plugins: [
+          vueSfcPlugin({
+            srcDir: 'src',
+            cwd: extRoot,
+            tsconfig: 'tsconfig.json',
+            cache: false,
+            outputExtension: '.mjs',
+            preserveSideEffectImports: [/(?:^|\/)types\/augments(?:\.[tj]s)?$/],
+          }),
+        ],
+      })
+
+      const indexJs = await readFile(join(extRoot, 'dist-mjs/index.mjs'), 'utf8')
+      expect(indexJs).toContain('./types/augments.mjs')
+      expect(indexJs).not.toContain('./types/augments.js')
+
+      const indexDts = await readFile(join(extRoot, 'dist-mjs/index.d.mts'), 'utf8')
+      expect(indexDts).toContain('./types/augments.mjs')
+
+      const runtimeVue = await readFile(join(extRoot, 'dist-mjs/components/ErrorBoundary.vue'), 'utf8')
+      expect(runtimeVue).toContain('./Child.vue')
+      expect(runtimeVue).toContain(`from "../composables/error"`)
+      expect(runtimeVue).not.toContain('../composables/error.mjs')
+
+      const dtsPath = join(extRoot, 'dist-mjs/components/ErrorBoundary.d.vue.ts')
+      const dts = await readFile(dtsPath, 'utf8')
+      expect(dts).toContain(`'../composables/error.mjs'`)
+      expect(dts).toContain(`'../composables/index.mjs'`)
+      expect(dts).toContain(`import("../composables/inferred.mjs").InferredPayload`)
+      expect(dts).toContain(`'../utils/format.client.mjs'`)
+      expect(dts).toContain(`'../composables/ambient'`)
+      expect(dts).not.toContain(`'../composables/ambient.mjs'`)
+      expect(dts).toContain(`'../composables/error.js'`)
+      expect(dts).not.toContain(`'../composables/error.js.mjs'`)
+      expect(dts).toContain(`'./Child.vue'`)
+      expect(dts).not.toContain(`'./Child.vue.mjs'`)
+      expect(dts).toContain(`'#app/composables/error'`)
+      expect(dts).toContain(`'../../shared/external'`)
+      expect(dts).toContain(`'vue'`)
+
+      const resolveFromDts = (specifier: string) =>
+        ts.resolveModuleName(specifier, dtsPath, { moduleResolution: ts.ModuleResolutionKind.Bundler }, ts.sys)
+          .resolvedModule
+          ?.resolvedFileName
+      expect(resolveFromDts('../composables/error.mjs')).toBe(join(extRoot, 'dist-mjs/composables/error.d.mts'))
+      expect(resolveFromDts('../composables/index.mjs')).toBe(join(extRoot, 'dist-mjs/composables/index.d.mts'))
+      expect(resolveFromDts('../composables/inferred.mjs')).toBe(join(extRoot, 'dist-mjs/composables/inferred.d.mts'))
+      expect(resolveFromDts('../utils/format.client.mjs')).toBe(join(extRoot, 'dist-mjs/utils/format.client.d.mts'))
+    })
+
+    it('uses `outputExtension` for `emitLegacyDeclarationAlias`', async () => {
+      const mjsPlugin = vueSfcPlugin({
+        srcDir: 'src',
+        cwd: extRoot,
+        outputExtension: '.mjs',
+        emitLegacyDeclarationAlias: true,
+      }) as Required<Pick<Plugin, 'resolveId'>>
+      expect(await callResolveId(mjsPlugin, './Hello.vue', join(extRoot, 'src/index.d.mts'))).toEqual({
+        id: './Hello.vue.mjs',
+        external: 'relative',
+      })
+
+      const cjsPlugin = vueSfcPlugin({
+        srcDir: 'src',
+        cwd: extRoot,
+        outputExtension: '.cjs',
+        emitLegacyDeclarationAlias: true,
+      }) as Required<Pick<Plugin, 'resolveId'>>
+      expect(await callResolveId(cjsPlugin, './Hello.vue', join(extRoot, 'src/index.d.cts'))).toEqual({
+        id: './Hello.vue.cjs',
+        external: 'relative',
+      })
+
+      await build({
+        config: false,
+        cwd: extRoot,
+        entry: ['src/**/*.ts'],
+        root: 'src',
+        unbundle: true,
+        dts: true,
+        fixedExtension: true,
+        outDir: 'dist-mjs-legacy',
+        logLevel: 'silent',
+        plugins: [
+          vueSfcPlugin({
+            srcDir: 'src',
+            cwd: extRoot,
+            tsconfig: 'tsconfig.json',
+            cache: false,
+            outputExtension: '.mjs',
+            emitLegacyDeclarationAlias: true,
+            preserveSideEffectImports: [/(?:^|\/)types\/augments(?:\.[tj]s)?$/],
+          }),
+        ],
+      })
+
+      const componentFiles = await readdir(join(extRoot, 'dist-mjs-legacy/components'))
+      expect(componentFiles).toContain('ErrorBoundary.d.vue.ts')
+      expect(componentFiles).toContain('ErrorBoundary.vue.d.mts')
+      expect(componentFiles).not.toContain('ErrorBoundary.vue.d.ts')
+
+      const indexDtsPath = join(extRoot, 'dist-mjs-legacy/index.d.mts')
+      const indexDts = await readFile(indexDtsPath, 'utf8')
+      expect(indexDts).toContain('./components/ErrorBoundary.vue.mjs')
+
+      const resolved = ts.resolveModuleName(
+        './components/ErrorBoundary.vue.mjs',
+        indexDtsPath,
+        { moduleResolution: ts.ModuleResolutionKind.Bundler },
+        ts.sys,
+      )
+      expect(resolved.resolvedModule?.resolvedFileName).toBe(
+        join(extRoot, 'dist-mjs-legacy/components/ErrorBoundary.vue.d.mts'),
+      )
+
+      const aliasDtsPath = join(extRoot, 'dist-mjs-legacy/components/ErrorBoundary.vue.d.mts')
+      const aliasDts = await readFile(aliasDtsPath, 'utf8')
+      expect(aliasDts).toContain(`'../composables/error.mjs'`)
+      expect(aliasDts).toContain(`'./Child.vue.mjs'`)
+      expect(
+        ts.resolveModuleName('./Child.vue.mjs', aliasDtsPath, { moduleResolution: ts.ModuleResolutionKind.Bundler }, ts.sys)
+          .resolvedModule
+          ?.resolvedFileName,
+      ).toBe(join(extRoot, 'dist-mjs-legacy/components/Child.vue.d.mts'))
+
+      const canonicalDts = await readFile(join(extRoot, 'dist-mjs-legacy/components/ErrorBoundary.d.vue.ts'), 'utf8')
+      expect(canonicalDts).toContain(`'./Child.vue'`)
+      expect(canonicalDts).not.toContain(`'./Child.vue.mjs'`)
+    })
+
+    it('emits `.cjs` imports and `.vue.d.cts` aliases with `outputExtension: \'.cjs\'`', async () => {
+      await build({
+        config: false,
+        cwd: extRoot,
+        entry: ['src/**/*.ts'],
+        root: 'src',
+        unbundle: true,
+        format: 'cjs',
+        fixedExtension: true,
+        dts: {
+          entry: ['src/composables/*.ts', 'src/types/*.ts', 'src/utils/*.ts'],
+        },
+        outDir: 'dist-cjs',
+        logLevel: 'silent',
+        plugins: [
+          vueSfcPlugin({
+            srcDir: 'src',
+            cwd: extRoot,
+            tsconfig: 'tsconfig.json',
+            cache: false,
+            outputExtension: '.cjs',
+            emitLegacyDeclarationAlias: true,
+            preserveSideEffectImports: [/(?:^|\/)types\/augments(?:\.[tj]s)?$/],
+          }),
+        ],
+      })
+
+      const indexCjs = await readFile(join(extRoot, 'dist-cjs/index.cjs'), 'utf8')
+      expect(indexCjs).toContain('./types/augments.cjs')
+
+      const componentFiles = await readdir(join(extRoot, 'dist-cjs/components'))
+      expect(componentFiles).toContain('ErrorBoundary.d.vue.ts')
+      expect(componentFiles).toContain('ErrorBoundary.vue.d.cts')
+      expect(componentFiles).not.toContain('ErrorBoundary.vue.d.ts')
+
+      for (const name of ['ErrorBoundary.d.vue.ts', 'ErrorBoundary.vue.d.cts']) {
+        const declarationPath = join(extRoot, 'dist-cjs/components', name)
+        const declaration = await readFile(declarationPath, 'utf8')
+        expect(declaration).toContain(`'../composables/error.cjs'`)
+        expect(declaration).toContain(`import("../composables/inferred.cjs").InferredPayload`)
+        expect(
+          ts.resolveModuleName('../composables/error.cjs', declarationPath, { moduleResolution: ts.ModuleResolutionKind.Bundler }, ts.sys)
+            .resolvedModule
+            ?.resolvedFileName,
+        ).toBe(join(extRoot, 'dist-cjs/composables/error.d.cts'))
+      }
+    })
+
+    it('keeps default `.js` behaviour when `outputExtension` is omitted', async () => {
+      await build({
+        config: false,
+        cwd: extRoot,
+        entry: ['src/**/*.ts'],
+        root: 'src',
+        unbundle: true,
+        dts: true,
+        fixedExtension: false,
+        outDir: 'dist-js',
+        logLevel: 'silent',
+        plugins: [
+          vueSfcPlugin({
+            srcDir: 'src',
+            cwd: extRoot,
+            tsconfig: 'tsconfig.json',
+            cache: false,
+            preserveSideEffectImports: [/(?:^|\/)types\/augments(?:\.[tj]s)?$/],
+          }),
+        ],
+      })
+
+      const indexJs = await readFile(join(extRoot, 'dist-js/index.js'), 'utf8')
+      expect(indexJs).toContain('./types/augments.js')
+
+      const dts = await readFile(join(extRoot, 'dist-js/components/ErrorBoundary.d.vue.ts'), 'utf8')
+      expect(dts).toContain(`'../composables/error'`)
+      expect(dts).not.toContain(`'../composables/error.mjs'`)
+    })
   })
 })
