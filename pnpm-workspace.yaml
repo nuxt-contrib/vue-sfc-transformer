@@ -49,6 +49,6 @@ catalogs:
   peer:
     '@vue/compiler-core': 3.5.47
     esbuild: 0.28.2
-    vue: 3.5.47
+    vue: 3.5.48
   prod:
     tinyglobby: ^0.2.16
