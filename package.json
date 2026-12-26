@@ -5,12 +5,12 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "26.15.0",
+      "version": "26.15.1",
       "onFail": "download"
     },
     "packageManager": {
       "name": "pnpm",
-      "version": "12.29.0",
+      "version": "12.31.0",
       "onFail": "download"
     }
   },
