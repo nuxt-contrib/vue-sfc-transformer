@@ -48,7 +48,7 @@
     "test:types": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@volar/typescript": "^2.4.0",
+    "@volar/typescript": "~2.4.0 || ~2.5.0-0",
     "@vue/compiler-core": "^3.5.13",
     "@vue/language-core": "^3.0.0",
     "esbuild": "*",
